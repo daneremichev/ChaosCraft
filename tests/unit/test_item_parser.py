@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from chaoscraft.domain.item_parser import parse_item_text
+from chaoscraft.domain.item_parser import item_class_to_tag, parse_item_text
 
 
 def test_parse_item_text_gale_spire():
@@ -12,6 +12,8 @@ def test_parse_item_text_gale_spire():
     assert item.name == "Gale Spire"
     assert item.base_type == "Bone Wand"
     assert item.rarity == "Rare"
+    assert item.item_class == "Wands"
+    assert item.item_level == 21
     
     expected_affixes = (
         "+12(10-14) to maximum Mana",
@@ -33,6 +35,8 @@ def test_parse_item_text_plague_fist():
     assert item.name == "Plague Fist"
     assert item.base_type == "Stitched Gloves"
     assert item.rarity == "Rare"
+    assert item.item_class == "Gloves"
+    assert item.item_level == 23
     expected_affixes = (
         "16(14-20)% increased Energy Shield\n+15(11-19) to maximum Life",
         "+31(25-34) to maximum Mana",
@@ -50,6 +54,8 @@ def test_parse_item_text_damnation_keep():
     assert item.name == "Damnation Keep"
     assert item.base_type == "Maraketh Cuirass"
     assert item.rarity == "Rare"
+    assert item.item_class == "Body Armours"
+    assert item.item_level == 24
     expected_affixes = (
         "+72(57-77) to Armour",
         "+20(20-29) to maximum Life",
@@ -67,7 +73,21 @@ def test_parse_item_text_brimstone_idol():
     assert item.name == "Brimstone Idol"
     assert item.base_type == "Solar Amulet"
     assert item.rarity == "Rare"
+    assert item.item_class == "Amulets"
+    assert item.item_level == 79
     expected_affixes = (
         "26(23-26)% increased Spell Damage",
     )
     assert item.affixes == expected_affixes
+
+
+def test_item_class_to_tag_mapping():
+    assert item_class_to_tag("Body Armours") == "body_armour"
+    assert item_class_to_tag("Gloves") == "gloves"
+    assert item_class_to_tag("Wands") == "wand"
+    assert item_class_to_tag("Quarterstaves") == "warstaff"
+    assert item_class_to_tag("Foci") == "focus"
+    assert item_class_to_tag("One Hand Swords") == "sword"
+    assert item_class_to_tag("Two Hand Swords") == "sword"
+    assert item_class_to_tag("Waystones") == "waystone"
+    assert item_class_to_tag("Totally Unknown") is None

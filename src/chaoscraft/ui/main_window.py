@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import threading
+import time
 from typing import Any
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
 from chaoscraft.config import Config, get_resource_path
 from chaoscraft.data.loader import load_affixes
 from chaoscraft.data.updater import update_affixes
+from chaoscraft.domain.item_parser import item_class_to_tag, parse_item_text
 from chaoscraft.domain.models import CraftResult, StopReason
 from chaoscraft.io.clipboard_reader import ClipboardReader
 from chaoscraft.io.input_controller import InputController
@@ -159,6 +161,18 @@ class MainWindow(QMainWindow):
         self.grid_layout.addWidget(base_label, 1, 0)
         self.grid_layout.addWidget(self.cb_base_type, 1, 1)
 
+        # Item Level (auto-detected during item calibration)
+        self.item_level_label = QLabel("Item Level:")
+        self.spin_item_level = QSpinBox()
+        self.spin_item_level.setRange(0, 100)
+        self.spin_item_level.setValue(0)
+        self.spin_item_level.setSpecialValueText("Any")
+        self.spin_item_level.setMinimumWidth(90)
+        self.spin_item_level.setToolTip("Item level (0 = all tiers). Auto-set on item calibration.")
+        self.grid_layout.addWidget(self.item_level_label, 1, 2)
+        self.grid_layout.addWidget(self.spin_item_level, 1, 3)
+        self.spin_item_level.valueChanged.connect(self._on_item_level_changed)
+
         # Target Affix Input (Row 2)
         affix_label = QLabel("Target Affix:")
         self.cb_affix = QComboBox()
@@ -280,6 +294,13 @@ class MainWindow(QMainWindow):
             all_affixes = load_affixes()
             filtered_affixes = [a for a in all_affixes if base_type_tag in a.get("item_classes", [])]
 
+            item_level = self.spin_item_level.value()
+            if item_level > 0:
+                filtered_affixes = [
+                    a for a in filtered_affixes
+                    if a.get("required_level", 0) <= item_level
+                ]
+
             if base_type_tag in tablet_tags:
                 for affix in filtered_affixes:
                     self.cb_affix.addItem(affix["text"])
@@ -365,6 +386,9 @@ class MainWindow(QMainWindow):
 
     def _on_affix_selected(self, text: str) -> None:
         self.selected_affix = text
+
+    def _on_item_level_changed(self, _value: int) -> None:
+        self.reload_affix_combobox()
 
     def _on_update_affixes_clicked(self) -> None:
         self.btn_update_affixes.setEnabled(False)
@@ -496,12 +520,86 @@ class MainWindow(QMainWindow):
             else:
                 self.item_cell_info = coords
                 self._set_calibrated_state(self.btn_calib_item, "Item", coords)
+                self._auto_detect_item()
             self.show()
             self.raise_()
 
         selector.calibration_finished.connect(on_calibration_finished)
         selector.show()
-        
+
+    def _auto_detect_item(self) -> None:
+        """Clicks the item, copies it, and parses rarity/class/level in a thread."""
+        if not self.item_cell_info:
+            return
+        ratio = self.screen().devicePixelRatio()
+        ix, iy, isize = self.item_cell_info
+        click_x = int((ix + isize // 2) * ratio)
+        click_y = int((iy + isize // 2) * ratio)
+
+        self._detect_result = None
+        self._detect_error = None
+
+        def worker() -> None:
+            input_ctrl = InputController()
+            clipboard = ClipboardReader()
+            try:
+                time.sleep(0.4)  # даём игре время после закрытия оверлея калибровки
+                input_ctrl.left_click_random_in((click_x, click_y, 1, 1))
+                time.sleep(0.3)
+                input_ctrl.press_shift()
+                try:
+                    clipboard.clear_clipboard()
+                    input_ctrl.copy_item()
+                    text = ""
+                    for _ in range(50):
+                        current = clipboard.get_clipboard_text()
+                        if current and current != text:
+                            text = current
+                            break
+                        time.sleep(0.02)
+                finally:
+                    input_ctrl.release_shift()
+
+                if not text:
+                    self._detect_error = "Не удалось скопировать текст предмета."
+                else:
+                    self._detect_result = parse_item_text(text)
+            except Exception as e:  # noqa: BLE001 — best-effort auto-detect
+                self._detect_error = f"Ошибка при определении предмета: {e}"
+            finally:
+                QTimer.singleShot(0, self._on_item_detect_finished)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_item_detect_finished(self) -> None:
+        if self._detect_error:
+            QMessageBox.warning(self, "Item detect", self._detect_error)
+            return
+        item = self._detect_result
+        if item is None:
+            return
+
+        # 1. Редкость
+        if item.rarity != "Rare":
+            QMessageBox.warning(
+                self, "Rarity",
+                f"Предмет не Rare (редкость: {item.rarity}). "
+                "Chaos-крафт работает только с Rare-предметами.",
+            )
+
+        # 2. Тип предмета -> выбор в списке
+        tag = item_class_to_tag(item.item_class)
+        if tag is not None:
+            idx = self.cb_base_type.findData(tag)
+            if idx >= 0:
+                self.cb_base_type.setCurrentIndex(idx)
+
+        # 3. Уровень предмета
+        if item.item_level:
+            self.spin_item_level.setValue(item.item_level)
+
+        self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
+
     def _on_add_affix_clicked(self) -> None:
         affix_text = self.cb_affix.currentData()
         if not affix_text:
@@ -625,7 +723,6 @@ class MainWindow(QMainWindow):
     def _save_settings(self) -> None:
         settings = {
             "stash_cell_info": self.stash_cell_info,
-            "item_cell_info": self.item_cell_info,
             "base_type_index": self.cb_base_type.currentIndex(),
             "current_targets": self.current_targets,
             "max_currency": self.spin_max_currency.value(),
@@ -654,9 +751,6 @@ class MainWindow(QMainWindow):
             if settings.get("stash_cell_info"):
                 self.stash_cell_info = tuple(settings["stash_cell_info"])
                 self._set_calibrated_state(self.btn_calib_orb, "Orb", self.stash_cell_info)
-            if settings.get("item_cell_info"):
-                self.item_cell_info = tuple(settings["item_cell_info"])
-                self._set_calibrated_state(self.btn_calib_item, "Item", self.item_cell_info)
             
             # 2. Загрузка базового типа (блокируем сигналы, чтобы не сбросить аффиксы)
             if "base_type_index" in settings:

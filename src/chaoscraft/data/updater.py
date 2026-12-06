@@ -101,7 +101,8 @@ def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
                 "text": text,
                 "type": gen_type,
                 "item_classes": filtered_item_classes,
-                "aliases": [details.get("name")] if details.get("name") else []
+                "aliases": [details.get("name")] if details.get("name") else [],
+                "required_level": details.get("required_level", 0),
             })
             
     return converted

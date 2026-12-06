@@ -9,6 +9,8 @@ class Item:
     rarity: str
     affixes: tuple[str, ...]
     fractured_affixes: tuple[str, ...] = ()
+    item_class: str = ""
+    item_level: int | None = None
 
 
 class StopReason(Enum):
