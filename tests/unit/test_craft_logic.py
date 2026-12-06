@@ -7,14 +7,21 @@ from chaoscraft.domain.models import Item, StopReason
 @pytest.mark.parametrize(
     "item_affixes, target_affixes, expected",
     [
-        (("+12 to maximum Mana",), ["maximum Mana"], True),  # Exact match (after cleaning)
-        (("+12 TO MAXIMUM MANA",), ["maximum mana"], True),  # Case insensitive
-        (("+10 Life", "+5 Fire Resistance"), ["Life"], True),  # Substring
-        (("+12(10-14) to maximum Mana",), ["maximum Mana"], True),  # Ignoring parentheses
-        (("+12 to Strength",), ["+(5-8) to [Strength|Strength]"], True),  # RePoE template
-        (("Adds 6 to 9 Fire Damage",), ["Adds (5-7) to (8-10) [FireDamage|Fire Damage]"], True),  # RePoE template
-        (("+12 to maximum Mana",), [], False),  # Empty target
-        (("+12 to maximum Mana",), ["not an affix"], False),  # No match
+        # Strict tier match: the item's tier range must equal the target's range
+        (("+7(5-8) to Strength",), ["+(5-8) to [Strength|Strength]"], True),
+        (("+12(10-14) to Strength",), ["+(5-8) to [Strength|Strength]"], False),  # other tier
+        (("17(15-18)% increased Armour",), ["(15-18)% increased [Armour|Armour]"], True),
+        (("8(5-8)% increased Armour",), ["(15-18)% increased [Armour|Armour]"], False),  # other tier
+        (("Adds 2(2-4) to 6(5-8) Physical Damage",), ["Adds (2-4) to (5-8) [Physical|Physical] Damage"], True),
+        (("Adds 2(2-4) to 6(5-8) Physical Damage",), ["Adds (1-2) to (4-5) [Physical|Physical] Damage"], False),
+        # No range in target -> structural match by stat name only
+        (("+12 to maximum Mana",), ["maximum Mana"], True),
+        (("+12 TO MAXIMUM MANA",), ["maximum mana"], True),
+        (("+10 Life", "+5 Fire Resistance"), ["Life"], True),
+        (("+12(10-14) to maximum Mana",), ["maximum Mana"], True),
+        # Empty / no match
+        (("+12 to maximum Mana",), [], False),
+        (("+12 to maximum Mana",), ["not an affix"], False),
     ],
 )
 def test_is_target_affix_present(item_affixes, target_affixes, expected):

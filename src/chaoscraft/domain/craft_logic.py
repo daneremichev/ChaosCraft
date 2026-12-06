@@ -7,32 +7,39 @@ logger = logging.getLogger(__name__)
 
 
 def _normalize_affix_text(text: str) -> str:
-    """Normalizes an affix string for comparison.
+    """Normalizes an affix string to a structural template for comparison.
 
-    RePoE template text uses '(min-max)' value ranges and '[key|display]' stat
-    notation, while copied in-game text has concrete values (e.g. '+12 to
-    Strength'). Normalizing both sides to a canonical '+# to strength' form
-    lets them match regardless of the source format.
+    RePoE template text uses '(min-max)' ranges and '[key|display]' notation,
+    while copied in-game text carries a concrete roll plus the tier range, e.g.
+    '17(15-18)% increased Armour'. Both normalize to '#% increased armour'.
     """
     text = text.lower()
     # '[key|display]' -> 'display'; '[key]' -> 'key'
     text = re.sub(r"\[[^\]|]*\|", "", text)
     text = text.replace("[", "").replace("]", "")
-    # '(min-max)' ranges and concrete numbers -> '#'
-    text = re.sub(r"\([^)]*\)", "#", text)
+    # In-game 'value(range)' -> '#'
+    text = re.sub(r"\d+(?:\.\d+)?\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)", "#", text)
+    # Bare '(min-max)' ranges -> '#'
+    text = re.sub(r"\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)", "#", text)
+    # Remaining concrete numbers -> '#'
     text = re.sub(r"\d+(?:\.\d+)?", "#", text)
     # Collapse whitespace (multi-line affixes -> single line)
     text = re.sub(r"\s+", " ", text).strip()
     return text
 
 
+def _extract_ranges(text: str) -> list[str]:
+    """Extracts tier ranges like '(15-18)' in the order they appear."""
+    return re.findall(r"\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)", text)
+
+
 def is_target_affix_present(item: Item, target_affixes: list[str]) -> bool:
     """
     Checks if any of the target affixes are present in the item's affixes.
 
-    Both the target templates and the item affixes are normalized before
-    comparing, so a target like '+(5-8) to [Strength|Strength]' matches the
-    copied in-game text '+12 to Strength'.
+    Matches on the affix structure (stat name) and, when the target carries a
+    tier range, requires the item's range to match exactly — so a target like
+    '(15-18)% increased Armour' stops only on that tier, not on any roll.
     """
     if not target_affixes:
         return False
@@ -41,10 +48,19 @@ def is_target_affix_present(item: Item, target_affixes: list[str]) -> bool:
 
     for target in target_affixes:
         normalized_target = _normalize_affix_text(target)
+        target_ranges = _extract_ranges(target)
         if not normalized_target:
             continue
-        if any(normalized_target in affix for affix in normalized_affixes):
-            return True
+
+        for affix, normalized_affix in zip(item.affixes, normalized_affixes):
+            if normalized_target not in normalized_affix:
+                continue
+            if not target_ranges:
+                # No tier range in the target -> a structural match is enough.
+                return True
+            affix_ranges = _extract_ranges(affix)
+            if affix_ranges[:len(target_ranges)] == target_ranges:
+                return True
 
     return False
 
