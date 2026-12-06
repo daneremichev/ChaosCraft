@@ -490,9 +490,9 @@ class MainWindow(QMainWindow):
     def _open_selector(self, target: str) -> None:
         # Сброс визуального состояния перед перекалибровкой
         if target == "stash":
-            self._set_uncalibrated_state(self.btn_calib_orb, "Orb", "Calibrate currency cell.")
+            self._set_uncalibrated_state(self.btn_calib_orb, "Orb", "Calibrate currency cell. Scroll to resize, middle-click to confirm.")
         else:
-            self._set_uncalibrated_state(self.btn_calib_item, "Item", "Calibrate item cell.")
+            self._set_uncalibrated_state(self.btn_calib_item, "Item", "Calibrate item cell. Scroll to resize, middle-click to confirm.")
         
         selector = CellCalibrator()
         if not hasattr(self, '_current_selector'):

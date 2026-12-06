@@ -26,6 +26,8 @@ class CellCalibrator(QWidget):
         pen = QPen(QColor(255, 0, 0), 2)
         painter.setPen(pen)
         painter.drawRect(0, 0, self.width() - 1, self.height() - 1)
+        painter.setPen(QColor(255, 255, 255))
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(self.cell_size))
 
     def wheelEvent(self, event) -> None:
         delta = event.angleDelta().y()
@@ -42,7 +44,9 @@ class CellCalibrator(QWidget):
         self.move(pos.x() - self.cell_size // 2, pos.y() - self.cell_size // 2)
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
+        # Подтверждаем средней кнопкой мыши, чтобы левый клик не «проваливался»
+        # в игру и не подхватывал предмет/орб.
+        if event.button() == Qt.MouseButton.MiddleButton:
             self.timer.stop()
             self.calibration_finished.emit(self.x(), self.y(), self.cell_size)
             self.close()
