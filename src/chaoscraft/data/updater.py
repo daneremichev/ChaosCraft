@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 from chaoscraft.config import get_user_affix_path
+from chaoscraft.domain.models import DEFENCE_COMPONENTS
 
 # URL for the raw mods data from RePoE
 MODS_URL = "https://raw.githubusercontent.com/repoe-fork/poe2/master/data/mods.json"
@@ -77,6 +78,10 @@ def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
                 if sw.get("weight", 0) > 0
             ]
 
+            # Record the defence-type tags (str_armour, int_armour, ...) so the
+            # UI can filter affixes by the base's defence type.
+            defence_tags = [t for t in spawn_tags if t in DEFENCE_COMPONENTS]
+
             # Keep direct slot tags, then expand generic/hierarchical tags
             # (e.g. 'str_armour' -> all armour slots).
             filtered_item_classes = [t for t in spawn_tags if t in ALLOWED_ITEM_CLASSES]
@@ -103,6 +108,7 @@ def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
                 "item_classes": filtered_item_classes,
                 "aliases": [details.get("name")] if details.get("name") else [],
                 "required_level": details.get("required_level", 0),
+                "defence_tags": defence_tags,
             })
             
     return converted

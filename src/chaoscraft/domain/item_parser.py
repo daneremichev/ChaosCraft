@@ -66,8 +66,11 @@ def parse_item_text(raw: str) -> Item:
     name = name_lines[0] if len(name_lines) > 0 else ""
     base_type = name_lines[1] if len(name_lines) > 1 else name
 
-    # Извлекаем item level из секций (не путать с "Requires: Level N")
+    # Извлекаем item level и тип защиты (Armour/Evasion/Energy Shield) из секций
     item_level = None
+    has_armour = False
+    has_evasion = False
+    has_energy_shield = False
     for section in sections[1:]:
         for line in section.strip().split("\n"):
             line = line.strip()
@@ -76,6 +79,21 @@ def parse_item_text(raw: str) -> Item:
                     item_level = int(line.replace("Item Level:", "").strip())
                 except ValueError:
                     pass
+            elif line.startswith("Armour:"):
+                has_armour = True
+            elif line.startswith("Evasion Rating:"):
+                has_evasion = True
+            elif line.startswith("Energy Shield:"):
+                has_energy_shield = True
+
+    components: set[str] = set()
+    if has_armour:
+        components.add("str")
+    if has_evasion:
+        components.add("dex")
+    if has_energy_shield:
+        components.add("int")
+    defence_components = frozenset(components)
 
     affixes = []
     fractured_affixes = []
@@ -137,4 +155,5 @@ def parse_item_text(raw: str) -> Item:
         fractured_affixes=tuple(fractured_affixes),
         item_class=item_class,
         item_level=item_level,
+        defence_components=defence_components,
     )

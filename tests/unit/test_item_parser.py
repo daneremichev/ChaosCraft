@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from chaoscraft.domain.item_parser import item_class_to_tag, parse_item_text
+from chaoscraft.domain.models import is_defence_compatible
 
 
 def test_parse_item_text_gale_spire():
@@ -14,6 +15,7 @@ def test_parse_item_text_gale_spire():
     assert item.rarity == "Rare"
     assert item.item_class == "Wands"
     assert item.item_level == 21
+    assert item.defence_components == frozenset()
     
     expected_affixes = (
         "+12(10-14) to maximum Mana",
@@ -37,6 +39,7 @@ def test_parse_item_text_plague_fist():
     assert item.rarity == "Rare"
     assert item.item_class == "Gloves"
     assert item.item_level == 23
+    assert item.defence_components == frozenset({"int"})
     expected_affixes = (
         "16(14-20)% increased Energy Shield\n+15(11-19) to maximum Life",
         "+31(25-34) to maximum Mana",
@@ -56,6 +59,7 @@ def test_parse_item_text_damnation_keep():
     assert item.rarity == "Rare"
     assert item.item_class == "Body Armours"
     assert item.item_level == 24
+    assert item.defence_components == frozenset({"str"})
     expected_affixes = (
         "+72(57-77) to Armour",
         "+20(20-29) to maximum Life",
@@ -75,6 +79,7 @@ def test_parse_item_text_brimstone_idol():
     assert item.rarity == "Rare"
     assert item.item_class == "Amulets"
     assert item.item_level == 79
+    assert item.defence_components == frozenset()
     expected_affixes = (
         "26(23-26)% increased Spell Damage",
     )
@@ -128,3 +133,15 @@ Fractured Item
         "+140(120-149) to maximum Life",
     )
     assert item.fractured_affixes == ("+64(61-73) to maximum Energy Shield",)
+
+
+def test_is_defence_compatible():
+    es_item = frozenset({"int"})
+    hybrid = frozenset({"str", "dex"})
+    assert is_defence_compatible(es_item, ["str_armour"]) is False
+    assert is_defence_compatible(es_item, ["int_armour"]) is True
+    assert is_defence_compatible(hybrid, ["str_armour"]) is True
+    assert is_defence_compatible(hybrid, ["str_dex_armour"]) is True
+    assert is_defence_compatible(hybrid, ["int_armour"]) is False
+    assert is_defence_compatible(es_item, []) is True
+    assert is_defence_compatible(frozenset(), ["str_armour"]) is True

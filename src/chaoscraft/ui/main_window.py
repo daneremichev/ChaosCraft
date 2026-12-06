@@ -32,7 +32,7 @@ from chaoscraft.config import Config, get_resource_path
 from chaoscraft.data.loader import load_affixes
 from chaoscraft.data.updater import update_affixes
 from chaoscraft.domain.item_parser import item_class_to_tag, parse_item_text
-from chaoscraft.domain.models import CraftResult, StopReason
+from chaoscraft.domain.models import CraftResult, StopReason, is_defence_compatible
 from chaoscraft.io.clipboard_reader import ClipboardReader
 from chaoscraft.io.input_controller import InputController
 from chaoscraft.io.window_focus import focus_game_window
@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
         self.stash_cell_info: tuple[int, int, int] | None = None
         self.item_cell_info: tuple[int, int, int] | None = None
         self.item_level: int | None = None
+        self.item_defence: frozenset[str] = frozenset()
         self.service: CraftingService | None = None
         self.sound_service = SoundService()
         self._update_error: Exception | None = None
@@ -296,6 +297,12 @@ class MainWindow(QMainWindow):
                     a for a in filtered_affixes
                     if a.get("required_level", 0) <= item_level
                 ]
+
+            # Фильтр по типу защиты (str/int/dex) для брони
+            filtered_affixes = [
+                a for a in filtered_affixes
+                if is_defence_compatible(self.item_defence, a.get("defence_tags", []))
+            ]
 
             if base_type_tag in tablet_tags:
                 for affix in filtered_affixes:
@@ -586,9 +593,10 @@ class MainWindow(QMainWindow):
                     "Chaos-крафт работает только с Rare-предметами.",
                 )
 
-            # 2. Уровень предмета (задаём до выбора базы, чтобы фильтр применился)
+            # 2. Уровень и тип защиты предмета (до выбора базы, чтобы фильтр применился)
             if item.item_level:
                 self.item_level = item.item_level
+            self.item_defence = item.defence_components
 
             # 3. Тип предмета -> выбор в списке
             tag = item_class_to_tag(item.item_class)
