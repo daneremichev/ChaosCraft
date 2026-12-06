@@ -117,7 +117,7 @@ def update_affixes(progress_callback: Callable[[str], None] | None = None) -> in
     try:
         with urllib.request.urlopen(MODS_URL, timeout=15) as response:
             raw_data = json.loads(response.read().decode('utf-8'))
-    except Exception as e:
+    except (OSError, ValueError) as e:
         raise RuntimeError(f"Не удалось скачать базу аффиксов: {e}")
 
     if progress_callback:
@@ -144,7 +144,7 @@ def update_affixes(progress_callback: Callable[[str], None] | None = None) -> in
         if temp_path.exists():
             temp_path.unlink()
         raise PermissionError("Нет прав на запись в папку с программой. Распакуйте ChaosCraft в папку, доступную для записи (например, на рабочий стол)")
-    except Exception as e:
+    except OSError as e:
         if temp_path.exists():
             temp_path.unlink()
         raise RuntimeError(f"Ошибка при сохранении базы аффиксов: {e}")

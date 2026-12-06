@@ -1,6 +1,8 @@
-import pytest
 from dataclasses import FrozenInstanceError
-from chaoscraft.domain.models import Item, StopReason, CraftResult
+
+import pytest
+
+from chaoscraft.domain.models import CraftResult, Item, StopReason
 
 
 def test_item_is_frozen():

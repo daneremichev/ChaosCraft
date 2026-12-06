@@ -1,8 +1,11 @@
-import pytest
-from pathlib import Path
 import json
 import tempfile
+from pathlib import Path
+
+import pytest
+
 from chaoscraft.data.loader import load_affixes
+
 
 def test_load_sample():
     # The sample file is in src/chaoscraft/data/affixes/poe2_sample.json

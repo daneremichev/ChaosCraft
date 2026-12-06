@@ -1,8 +1,10 @@
 import logging
+import threading
 import time
+
+import pywintypes
 import win32clipboard
 import win32con
-import pywintypes
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +75,7 @@ class ClipboardReader:
             try:
                 text = self.get_clipboard_text()
                 result.append(text)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 — worker-thread safety net
                 error.append(e)
 
         t = threading.Thread(target=_worker, daemon=True)

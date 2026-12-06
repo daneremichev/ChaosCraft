@@ -1,6 +1,7 @@
-from PySide6.QtCore import Qt, Signal, QTimer
-from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QCursor
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
+
 
 class CellCalibrator(QWidget):
     calibration_finished = Signal(int, int, int)

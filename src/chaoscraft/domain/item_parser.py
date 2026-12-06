@@ -1,5 +1,6 @@
 from chaoscraft.domain.models import Item
 
+
 def parse_item_text(raw: str) -> Item:
     """
     Парсит текст предмета PoE2, скопированный через Ctrl+C.

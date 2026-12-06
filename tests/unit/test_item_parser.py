@@ -1,5 +1,7 @@
 from pathlib import Path
+
 from chaoscraft.domain.item_parser import parse_item_text
+
 
 def test_parse_item_text_gale_spire():
     fixture_path = Path("tests/fixtures/gale_spire.txt")

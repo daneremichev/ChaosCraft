@@ -1,5 +1,7 @@
 import logging
+
 from PySide6.QtCore import QObject, Signal
+
 
 class QtLogHandler(QObject, logging.Handler):
     log_emitted = Signal(str)

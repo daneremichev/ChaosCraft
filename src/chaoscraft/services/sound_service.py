@@ -1,7 +1,8 @@
 import logging
-from pathlib import Path
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+
 from PySide6.QtCore import QUrl
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+
 from chaoscraft.config import get_resource_path
 
 logger = logging.getLogger(__name__)
@@ -23,5 +24,5 @@ class SoundService:
             self.player.setSource(QUrl.fromLocalFile(str(path)))
             self.audio_output.setVolume(1.0)
             self.player.play()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — best-effort sound playback
             logger.warning(f"Failed to play success sound: {e}")

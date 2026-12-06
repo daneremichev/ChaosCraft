@@ -1,10 +1,11 @@
 import ctypes
-from ctypes import wintypes
 import logging
 import random
 import time
+from ctypes import wintypes
 
 import pydirectinput
+
 pydirectinput.PAUSE = 0.005
 pydirectinput.FAILSAFE = True
 

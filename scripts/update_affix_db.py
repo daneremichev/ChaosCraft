@@ -1,9 +1,9 @@
-import logging
-import urllib.request
 import json
-from pathlib import Path
-import sys
+import logging
 import os
+import sys
+import urllib.request
+from pathlib import Path
 
 # Add project root to sys.path to allow importing from src
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -53,6 +53,6 @@ if __name__ == "__main__":
         logger.info(f"Conversion complete! Saved {len(converted_list)} affixes to {SAVE_PATH}")
         print("Update successful!")
         
-    except Exception as e:
-        print(f"An error occurred during the update process.")
-        raise e
+    except Exception:
+        print("An error occurred during the update process.")
+        raise

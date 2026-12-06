@@ -1,12 +1,12 @@
+import json
 import logging
+import os
+import re
 import sys
 import threading
-import json
-import os
 from typing import Any
-import re
 
-from PySide6.QtCore import Qt, QTimer, Signal, QEvent
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -21,10 +21,10 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSpinBox,
+    QTextEdit,
     QToolButton,
     QVBoxLayout,
     QWidget,
-    QTextEdit,
 )
 
 from chaoscraft.config import Config, get_resource_path
@@ -616,7 +616,7 @@ class MainWindow(QMainWindow):
             with open(self._get_settings_path(), "w", encoding="utf-8") as f:
                 json.dump(settings, f, indent=4)
             logger.info("Settings saved.")
-        except Exception as e:
+        except (OSError, TypeError) as e:
             logger.error("Failed to save settings: %s", e)
 
     def _load_settings(self) -> None:
@@ -658,7 +658,7 @@ class MainWindow(QMainWindow):
                     self._on_add_affix_clicked()        # Добавляем в список
             
             logger.info("Settings loaded.")
-        except Exception as e:
+        except (OSError, ValueError) as e:
             logger.error("Failed to load settings: %s", e)
 
     def _on_start(self) -> None:

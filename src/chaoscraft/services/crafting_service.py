@@ -1,7 +1,7 @@
 import logging
+import random
 import threading
 import time
-import random
 from typing import Any
 
 from chaoscraft.config import Config
@@ -144,7 +144,7 @@ class CraftingService:
                         item = parse_item_text(text)
                         timings["parse"] += time.perf_counter() - t0
                         consecutive_failures = 0
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001 — keep the loop alive on any read/parse error
                         logger.warning(f"Ошибка чтения/парсинга: {e}")
                         continue
 
@@ -164,7 +164,7 @@ class CraftingService:
                 t0 = time.perf_counter()
                 self.input_ctrl.release_shift()
                 timings["input"] += time.perf_counter() - t0
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 — best-effort shift release
                 logger.error(f"DEBUG: Ошибка при release_shift: {e}")
             logger.debug("DEBUG: Вышли из блока finally.")
 
