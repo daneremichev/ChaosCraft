@@ -2,35 +2,37 @@
 
 Automation for crafting in Path of Exile 2 via chaos slam.
 
-> ⚠️ **Обязательно используйте английский клиент игры.**
+> ⚠️ **You must use the English game client.**
 >
-> База аффиксов и парсер предметов работают только с **английским** текстом Path of Exile 2.
-> Если клиент игры переключён на другой язык (например, русский), программа не сможет
-> распознать скопированный предмет и не остановится на нужном аффиксе.
+> The affix database and the item parser only work with the **English** text of Path of Exile 2.
+> If the game client is switched to another language (e.g. Russian), the app cannot recognize
+> the copied item and will not stop on the target affix.
 >
-> Перед использованием переключите язык Path of Exile 2 на **English**.
+> Switch the Path of Exile 2 language to **English** before using the app.
 
-## Как собрать exe
+## How to build the exe
 
-Для сборки исполняемого файла выполните следующий шаг:
+To build the executable, follow these steps:
 
-1. Откройте терминал в корне проекта.
-2. Запустите скрипт сборки: `scripts\build.bat`.
-3. Результат будет находиться в папке `dist/ChaosCraft/` (файл `ChaosCraft.exe`).
+1. Open a terminal in the project root.
+2. Run the build script: `scripts\build.bat`.
+3. The result will be in `dist/ChaosCraft/` (the `ChaosCraft.exe` file).
 
-## Если антивирус ругается
+## If your antivirus complains
 
-При запуске собранного `.exe` файла ваш антивирус может выдать ложное срабатывание. Это стандартное поведение для приложений, упакованных с помощью PyInstaller. 
+When running the built `.exe`, your antivirus may show a false positive. This is standard
+behavior for applications packaged with PyInstaller.
 
-**Решение:** Добавьте папку с приложением или сам файл `ChaosCraft.exe` в исключения вашего антивируса.
+**Solution:** Add the app folder or the `ChaosCraft.exe` file to your antivirus exclusions.
 
-## Как обновить базу аффиксов
+## How to update the affix database
 
-* **Автоматически:** нажать в программе «Обновить базу аффиксов».
-* **Вручную:** скачать новый `poe2_current.json` (или сгенерировать через `scripts/update_affix_db.py`) и положить его в папку `data/affixes/` рядом с `ChaosCraft.exe`, заменив старый файл.
-* **Откат:** удалите файл `data/affixes/poe2_current.json` — программа будет использовать встроенную базу данных.
+* **Automatically:** click "Update Affix Database" in the app.
+* **Manually:** download a new `poe2_current.json` (or generate it via `scripts/update_affix_db.py`) and place it in the `data/affixes/` folder next to `ChaosCraft.exe`, replacing the old file.
+* **Rollback:** delete `data/affixes/poe2_current.json` — the app will fall back to the bundled database.
 
-### How to Start Crafting
+## How to start crafting
+
 1. Click the **Orb** button in the Calibration row and adjust the red square to fit the currency cell (scroll to resize, click to confirm).
 2. Click the **Item** button and adjust the square to fit the item cell.
 3. Select the Base Type and Target Affix (you can add multiple affixes using the **+** button).
