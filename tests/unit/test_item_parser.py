@@ -91,3 +91,40 @@ def test_item_class_to_tag_mapping():
     assert item_class_to_tag("Two Hand Swords") == "sword"
     assert item_class_to_tag("Waystones") == "waystone"
     assert item_class_to_tag("Totally Unknown") is None
+
+
+def test_parse_item_text_desecrated_modifier():
+    raw = """Item Class: Helmets
+Rarity: Rare
+Hate Veil
+Sorcerous Tiara
+--------
+Quality: +20% (augmented)
+Energy Shield: 454 (augmented)
+--------
+Requires: Level 70, 99 Int
+--------
+Sockets: S S 
+--------
+Item Level: 82
+--------
+36% increased Armour, Evasion and Energy Shield (rune)
+--------
+{ Fractured Prefix Modifier "Dazzling" (Tier: 1) — Energy Shield }
++64(61-73) to maximum Energy Shield
+{ Prefix Modifier "Unassailable" (Tier: 1) — Energy Shield }
+99(92-100)% increased Energy Shield
+{ Desecrated Prefix Modifier "Athlete's" (Tier: 2) — Life }
++140(120-149) to maximum Life
+--------
+Fractured Item
+"""
+    item = parse_item_text(raw)
+    assert item.item_class == "Helmets"
+    assert item.item_level == 82
+    assert item.rarity == "Rare"
+    assert item.affixes == (
+        "99(92-100)% increased Energy Shield",
+        "+140(120-149) to maximum Life",
+    )
+    assert item.fractured_affixes == ("+64(61-73) to maximum Energy Shield",)

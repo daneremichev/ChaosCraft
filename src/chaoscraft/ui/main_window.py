@@ -35,6 +35,7 @@ from chaoscraft.domain.item_parser import item_class_to_tag, parse_item_text
 from chaoscraft.domain.models import CraftResult, StopReason
 from chaoscraft.io.clipboard_reader import ClipboardReader
 from chaoscraft.io.input_controller import InputController
+from chaoscraft.io.window_focus import focus_game_window
 from chaoscraft.services.crafting_service import CraftingService
 from chaoscraft.services.sound_service import SoundService
 from chaoscraft.ui.cell_calibrator import CellCalibrator
@@ -58,6 +59,7 @@ class MainWindow(QMainWindow):
         # State
         self.stash_cell_info: tuple[int, int, int] | None = None
         self.item_cell_info: tuple[int, int, int] | None = None
+        self.item_level: int | None = None
         self.service: CraftingService | None = None
         self.sound_service = SoundService()
         self._update_error: Exception | None = None
@@ -160,18 +162,6 @@ class MainWindow(QMainWindow):
 
         self.grid_layout.addWidget(base_label, 1, 0)
         self.grid_layout.addWidget(self.cb_base_type, 1, 1)
-
-        # Item Level (auto-detected during item calibration)
-        self.item_level_label = QLabel("Item Level:")
-        self.spin_item_level = QSpinBox()
-        self.spin_item_level.setRange(0, 100)
-        self.spin_item_level.setValue(0)
-        self.spin_item_level.setSpecialValueText("Any")
-        self.spin_item_level.setMinimumWidth(90)
-        self.spin_item_level.setToolTip("Item level (0 = all tiers). Auto-set on item calibration.")
-        self.grid_layout.addWidget(self.item_level_label, 1, 2)
-        self.grid_layout.addWidget(self.spin_item_level, 1, 3)
-        self.spin_item_level.valueChanged.connect(self._on_item_level_changed)
 
         # Target Affix Input (Row 2)
         affix_label = QLabel("Target Affix:")
@@ -294,8 +284,8 @@ class MainWindow(QMainWindow):
             all_affixes = load_affixes()
             filtered_affixes = [a for a in all_affixes if base_type_tag in a.get("item_classes", [])]
 
-            item_level = self.spin_item_level.value()
-            if item_level > 0:
+            item_level = self.item_level
+            if item_level:
                 filtered_affixes = [
                     a for a in filtered_affixes
                     if a.get("required_level", 0) <= item_level
@@ -386,9 +376,6 @@ class MainWindow(QMainWindow):
 
     def _on_affix_selected(self, text: str) -> None:
         self.selected_affix = text
-
-    def _on_item_level_changed(self, _value: int) -> None:
-        self.reload_affix_combobox()
 
     def _on_update_affixes_clicked(self) -> None:
         self.btn_update_affixes.setEnabled(False)
@@ -528,7 +515,7 @@ class MainWindow(QMainWindow):
         selector.show()
 
     def _auto_detect_item(self) -> None:
-        """Clicks the item, copies it, and parses rarity/class/level in a thread."""
+        """Hovers the item, copies it, and parses rarity/class/level in a thread."""
         if not self.item_cell_info:
             return
         ratio = self.screen().devicePixelRatio()
@@ -543,8 +530,9 @@ class MainWindow(QMainWindow):
             input_ctrl = InputController()
             clipboard = ClipboardReader()
             try:
-                time.sleep(0.4)  # даём игре время после закрытия оверлея калибровки
-                input_ctrl.left_click_random_in((click_x, click_y, 1, 1))
+                focus_game_window("PathOfExileSteam.exe")
+                time.sleep(0.5)  # даём игре время сфокусироваться
+                input_ctrl.hover_random_in((click_x, click_y, 1, 1))
                 time.sleep(0.3)
                 input_ctrl.press_shift()
                 try:
@@ -587,16 +575,19 @@ class MainWindow(QMainWindow):
                 "Chaos-крафт работает только с Rare-предметами.",
             )
 
-        # 2. Тип предмета -> выбор в списке
+        # 2. Уровень предмета (задаём до выбора базы, чтобы фильтр применился)
+        if item.item_level:
+            self.item_level = item.item_level
+
+        # 3. Тип предмета -> выбор в списке
         tag = item_class_to_tag(item.item_class)
         if tag is not None:
             idx = self.cb_base_type.findData(tag)
             if idx >= 0:
                 self.cb_base_type.setCurrentIndex(idx)
 
-        # 3. Уровень предмета
-        if item.item_level:
-            self.spin_item_level.setValue(item.item_level)
+        # Применяем фильтр по уровню к списку аффиксов
+        self.reload_affix_combobox()
 
         self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
 

@@ -90,28 +90,26 @@ def parse_item_text(raw: str) -> Item:
                 continue
             if line == "Fractured Item":
                 continue
-            # Обработка фрактурных модов (они не входят в обычные affixes)
-            if line.startswith("{ Fractured"):
-                if current_affix and current_type == 'explicit':
-                    affixes.append("\n".join(current_affix))
-                current_affix = []
-                current_type = 'fractured'
-                continue
 
-            # Пропуск имплиситов, крафтов, энчантов и т.д.
-            if line.startswith(("{ Implicit", "{ Crafted", "{ Enchant", "{ Synthesised")):
-                if current_affix and current_type == 'explicit':
-                    affixes.append("\n".join(current_affix))
-                current_affix = None
-                current_type = None
-                continue
+            # Строки-маркеры модов: "{ [Тип] Modifier "Имя" (Tier: N) — теги }"
+            if line.startswith("{") and "Modifier" in line:
+                # Сохраняем предыдущий мод (обычный или фрактурный)
+                if current_affix:
+                    if current_type == 'explicit':
+                        affixes.append("\n".join(current_affix))
+                    elif current_type == 'fractured':
+                        fractured_affixes.append("\n".join(current_affix))
 
-            # Начало обычного аффикса
-            if line.startswith(("{ Prefix Modifier", "{ Suffix Modifier")):
-                if current_affix and current_type == 'explicit':
-                    affixes.append("\n".join(current_affix))
-                current_affix = []
-                current_type = 'explicit'
+                if "Fractured" in line:
+                    current_affix = []
+                    current_type = 'fractured'
+                elif any(k in line for k in ("Implicit", "Crafted", "Enchant", "Synthesised")):
+                    current_affix = None
+                    current_type = None
+                else:
+                    # Обычный префикс/суффикс (в т.ч. "Desecrated Prefix Modifier")
+                    current_affix = []
+                    current_type = 'explicit'
                 continue
 
             # Тело аффикса

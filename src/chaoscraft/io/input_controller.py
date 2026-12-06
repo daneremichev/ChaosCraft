@@ -24,6 +24,13 @@ class InputController:
     def right_click_random_in(self, region: tuple[int, int, int, int]) -> None:
         self._click_at(region, "right")
 
+    def hover_random_in(self, region: tuple[int, int, int, int]) -> None:
+        """Moves the cursor into the region without clicking (to show a tooltip)."""
+        x, y, width, height = region
+        target_x = x + random.randint(0, width - 1)
+        target_y = y + random.randint(0, height - 1)
+        self._move_to_smoothly(target_x, target_y)
+
     def _move_to_smoothly(self, target_x: int, target_y: int) -> None:
         """Плавно перемещает курсор к цели по кривой Безье с рандомной дугой и easing."""
         point = wintypes.POINT()
