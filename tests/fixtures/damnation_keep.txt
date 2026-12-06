@@ -1,0 +1,29 @@
+Item Class: Body Armours
+Rarity: Rare
+Damnation Keep
+Maraketh Cuirass
+--------
+Armour: 286 (augmented)
+--------
+Requires: Level 20, 28 (augmented) Str
+--------
+Sockets: S S 
+--------
+Item Level: 24
+--------
++45 to maximum Life (rune)
+Regenerate 0.4% of maximum Life per second (rune)
+--------
+{ Prefix Modifier "Ribbed" (Tier: 9) — Armour }
++72(57-77) to Armour
+{ Prefix Modifier "Healthy" (Tier: 12) — Life }
++20(20-29) to maximum Life
+{ Prefix Modifier "Abalone's" (Tier: 6) — Armour }
++5(5-9) to Armour
+12(6-13)% increased Armour
+{ Suffix Modifier "of the Cloud" (Tier: 8) — Elemental, Lightning, Resistance }
++8(6-10)% to Lightning Resistance
+{ Suffix Modifier "of the Newt" (Tier: 11) — Life }
+1.4(1-2) Life Regeneration per second
+{ Suffix Modifier "of the Worthy" (Tier: 5) }
+15% reduced Attribute Requirements

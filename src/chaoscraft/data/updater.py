@@ -1,0 +1,124 @@
+import json
+import os
+import urllib.request
+from collections.abc import Callable
+from typing import Any
+
+from chaoscraft.config import get_user_affix_path
+
+# URL for the raw mods data from RePoE
+MODS_URL = "https://raw.githubusercontent.com/repoe-fork/poe2/master/data/mods.json"
+
+def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    Converts raw RePoE data into the internal ChaosCraft format.
+    Filters for item prefixes and suffixes.
+    """
+    converted = []
+
+    # Whitelist of allowed base classes
+    ALLOWED_ITEM_CLASSES = {
+        "ring", "amulet", "belt", "body_armour", "helmet", "gloves", 
+        "boots", "shield", "focus", "quiver", "trap", "wand", "staff", 
+        "sceptre", "bow", "crossbow", "sword", "axe", "mace", "spear", 
+        "flail", "claw", "dagger", "warstaff", "talisman", "waystone",
+        "low_tier_map"
+    }
+    
+    for affix_id, details in raw_data.items():
+        # Filter: domain must be one of ('item', 'map', 'area') and type must be prefix, suffix, or unique
+        domain = details.get("domain")
+        gen_type = details.get("generation_type")
+        
+        if domain in ("item", "map", "area") and gen_type in ("prefix", "suffix", "unique"):
+            # Filter essence-only mods
+            if details.get("is_essence_only") is True:
+                continue
+
+            spawn_weights = details.get("spawn_weights", [])
+            
+            # Check if it's a corrupted mod via tags in spawn_weights or groups
+            is_corrupted = any(
+                "corrupted" in str(sw.get("tag", "")).lower() 
+                for sw in spawn_weights
+            ) or any(
+                "corrupted" in str(group).lower() 
+                for group in details.get("groups", [])
+            )
+            if is_corrupted:
+                continue
+
+            # Extract item classes from spawn_weights where weight > 0
+            item_classes = [
+                sw["tag"] for sw in spawn_weights 
+                if sw.get("weight", 0) > 0
+            ]
+            
+            # Filter item_classes to only include those in the whitelist
+            filtered_item_classes = [tc for tc in item_classes if tc in ALLOWED_ITEM_CLASSES]
+
+            # If domain is 'area' or 'map', ensure 'waystone' is in the list
+            if domain in ("area", "map") and "waystone" not in filtered_item_classes:
+                filtered_item_classes.append("waystone")
+
+            # If no whitelisted classes are present, skip this modifier
+            if not filtered_item_classes:
+                continue
+
+            # Get human-readable text or fallback to name
+            text = details.get("text") or details.get("name", "")
+            
+            converted.append({
+                "id": affix_id,
+                "text": text,
+                "type": gen_type,
+                "item_classes": filtered_item_classes,
+                "aliases": [details.get("name")] if details.get("name") else []
+            })
+            
+    return converted
+
+def update_affixes(progress_callback: Callable[[str], None] | None = None) -> int:
+    """
+    Downloads mods from RePoE, converts them, and saves to the user's affix path.
+    Returns the number of affixes loaded.
+    """
+    if progress_callback:
+        progress_callback("Скачивание...")
+
+    try:
+        with urllib.request.urlopen(MODS_URL, timeout=15) as response:
+            raw_data = json.loads(response.read().decode('utf-8'))
+    except Exception as e:
+        raise RuntimeError(f"Не удалось скачать базу аффиксов: {e}")
+
+    if progress_callback:
+        progress_callback("Конвертация...")
+    
+    affixes = convert_repow_to_internal(raw_data)
+
+    if progress_callback:
+        progress_callback("Сохранение...")
+
+    target_path = get_user_affix_path()
+    temp_path = target_path.with_suffix(".tmp")
+
+    try:
+        # Ensure directory exists
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # Atomic write using a temporary file
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump({"affixes": affixes}, f, ensure_ascii=False, indent=4)
+        
+        os.replace(temp_path, target_path)
+    except PermissionError:
+        if temp_path.exists():
+            temp_path.unlink()
+        raise PermissionError("Нет прав на запись в папку с программой. Распакуйте ChaosCraft в папку, доступную для записи (например, на рабочий стол)")
+    except Exception as e:
+        if temp_path.exists():
+            temp_path.unlink()
+        raise RuntimeError(f"Ошибка при сохранении базы аффиксов: {e}")
+
+    return len(affixes)

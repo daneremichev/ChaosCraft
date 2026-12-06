@@ -1,0 +1,24 @@
+Item Class: Gloves
+Rarity: Rare
+Plague Fist
+Stitched Gloves
+--------
+Energy Shield: 21 (augmented)
+--------
+Requires: Level 16, 22 Int
+--------
+Item Level: 23
+--------
+{ Prefix Modifier "Prior's" (Tier: 5) — Life, Energy Shield }
+16(14-20)% increased Energy Shield
++15(11-19) to maximum Life
+{ Prefix Modifier "Azure" (Tier: 7) — Mana }
++31(25-34) to maximum Mana
+{ Prefix Modifier "Polished" (Tier: 7) — Damage, Physical, Attack }
+Adds 2(2-4) to 6(5-8) Physical Damage to Attacks
+{ Suffix Modifier "of the Whelpling" (Tier: 8) — Elemental, Fire, Resistance }
++6(6-10)% to Fire Resistance
+{ Suffix Modifier "of the Locust" (Tier: 4) — Life, Physical, Attack }
+Leech 6.74(6-6.9)% of Physical Attack Damage as Life
+{ Suffix Modifier "of Success" (Tier: 8) — Life }
+Gain 6(4-6) Life per enemy killed

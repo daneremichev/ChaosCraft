@@ -1,0 +1,749 @@
+import logging
+import sys
+import threading
+import json
+import os
+from typing import Any
+import re
+
+from PySide6.QtCore import Qt, QTimer, Signal, QEvent
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QCompleter,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QSizePolicy,
+    QSpinBox,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+    QTextEdit,
+)
+
+from chaoscraft.config import Config, get_resource_path
+from chaoscraft.data.loader import load_affixes
+from chaoscraft.data.updater import update_affixes
+from chaoscraft.domain.models import CraftResult, StopReason
+from chaoscraft.io.clipboard_reader import ClipboardReader
+from chaoscraft.io.input_controller import InputController
+from chaoscraft.services.crafting_service import CraftingService
+from chaoscraft.services.sound_service import SoundService
+from chaoscraft.ui.cell_calibrator import CellCalibrator
+from chaoscraft.ui.cell_preview import CellPreview
+from chaoscraft.ui.log_handler import QtLogHandler
+
+logger = logging.getLogger(__name__)
+
+
+class MainWindow(QMainWindow):
+    service_finished = Signal(object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Chaos Craft")
+
+        icon_path = get_resource_path("chaoscraft.assets", "icon.png")
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
+
+        # State
+        self.stash_cell_info: tuple[int, int, int] | None = None
+        self.item_cell_info: tuple[int, int, int] | None = None
+        self.service: CraftingService | None = None
+        self.sound_service = SoundService()
+        self._update_error: Exception | None = None
+        self._update_result: Any | None = None
+        self.selected_affix: str | None = None
+        self.current_targets: list[str] = []
+        self.affix_profiles: dict[str, list[str]] = {}
+        self.last_base_tag: str | None = None
+        self.preview_widget = None
+        
+        # UI Setup
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+        main_layout = QVBoxLayout(central_widget)
+        self.grid_layout = QGridLayout()
+
+        self.btn_help = QToolButton()
+        self.btn_help.setText("?")
+        self.btn_help.setFixedSize(24, 24)
+        self.btn_help.setAutoRaise(True)
+        self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_help.setToolTip(
+            "Instructions:\n"
+            "1. Calibrate Stash and Item cells (Orb, Item).\n"
+            "2. Select Base Type and Target Affix.\n"
+            "3. Set Orbs limit.\n"
+            "4. Click Start.\n"
+            "5. Stop with hotkey (or Stop button).\n\n"
+            "Shift is pressed automatically. Do not touch it during crafting."
+        )
+
+        self.grid_layout.addWidget(self.btn_help, 0, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+        # Calibration Row (Row 0)
+        calibration_label = QLabel("Calibration:")
+        self.btn_calib_orb = QPushButton("Orb")
+        self.btn_calib_orb.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_calib_orb.setToolTip("Calibrate currency cell.")
+        
+        self.btn_calib_item = QPushButton("Item")
+        self.btn_calib_item.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_calib_item.setToolTip("Calibrate item cell.")
+
+        calib_layout = QHBoxLayout()
+        calib_layout.addWidget(self.btn_calib_orb, 1)
+        calib_layout.addWidget(self.btn_calib_item, 1)
+        
+        self.btn_calib_orb.installEventFilter(self)
+        self.btn_calib_item.installEventFilter(self)
+
+        self.grid_layout.addWidget(calibration_label, 0, 0)
+        self.grid_layout.addLayout(calib_layout, 0, 1)
+
+        # Base Type Input (Row 1)
+        base_label = QLabel("Base Type:")
+        self.cb_base_type = QComboBox()
+        self.cb_base_type.setMinimumWidth(200)
+        self.cb_base_type.setStyleSheet("""
+            QComboBox QAbstractItemView::item:disabled {
+                background-color: #333333;
+                min-height: 2px;
+                color: transparent;
+            }
+        """)
+        # Weapons
+        for text, data in [
+            ("Wands", "wand"), ("Sceptres", "sceptre"), ("Bows", "bow"),
+            ("Crossbows", "crossbow"), ("Staves", "staff"),
+        ]:
+            self.cb_base_type.addItem(text, data)
+        self.cb_base_type.insertSeparator(self.cb_base_type.count())
+        # Armor
+        for text, data in [
+            ("Gloves", "gloves"), ("Body Armours", "body_armour"),
+            ("Helmets", "helmet"), ("Boots", "boots"), ("Shields", "shield"),
+        ]:
+            self.cb_base_type.addItem(text, data)
+        self.cb_base_type.insertSeparator(self.cb_base_type.count())
+        # Jewelry
+        for text, data in [
+            ("Rings", "ring"), ("Amulets", "amulet"), ("Belts", "belt"),
+        ]:
+            self.cb_base_type.addItem(text, data)
+        self.cb_base_type.insertSeparator(self.cb_base_type.count())
+        # Waystones
+        self.cb_base_type.addItem("Waystones", "waystone")
+        
+        self.cb_base_type.setMinimumWidth(150)
+        self.cb_base_type.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        self.grid_layout.addWidget(base_label, 1, 0)
+        self.grid_layout.addWidget(self.cb_base_type, 1, 1)
+
+        # Target Affix Input (Row 2)
+        affix_label = QLabel("Target Affix:")
+        self.cb_affix = QComboBox()
+        self.cb_affix.setEditable(True)
+        self.cb_affix.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.cb_affix.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.cb_affix.setMinimumContentsLength(20)
+        self.cb_affix.setMinimumWidth(200)
+        self.cb_affix.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.cb_affix.view().setMinimumWidth(400)
+
+        completer = QCompleter(self.cb_affix.model(), self)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.cb_affix.setCompleter(completer)
+
+        line_edit = self.cb_affix.lineEdit()
+        if line_edit:
+            line_edit.textChanged.connect(self._on_affix_text_changed)
+
+        self.cb_base_type.currentIndexChanged.connect(self._on_base_type_changed)
+        self.cb_base_type.currentIndexChanged.connect(self.reload_affix_combobox)
+        self.reload_affix_combobox()
+        self.cb_affix.activated.connect(self._on_affix_selected)
+        
+        self.btn_add_affix = QPushButton("+")
+        self.btn_add_affix.setFixedSize(24, 24)
+        self.btn_add_affix.setStyleSheet("QPushButton { border: none; font-weight: bold; }")
+        self.grid_layout.addWidget(self.btn_add_affix, 2, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        
+        self.grid_layout.addWidget(affix_label, 2, 0)
+        self.grid_layout.addWidget(self.cb_affix, 2, 1)
+
+        # Max Currency Input (Row 3)
+        currency_label = QLabel("Orbs Limit:")
+        self.spin_max_currency = QSpinBox()
+        self.spin_max_currency.setMinimumWidth(200)
+        self.spin_max_currency.setToolTip("Maximum amount of orbs to spend.")
+        self.spin_max_currency.setRange(1, 9999)
+        self.spin_max_currency.setValue(100)
+        self.spin_max_currency.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        
+        self.grid_layout.addWidget(currency_label, 3, 0)
+        self.grid_layout.addWidget(self.spin_max_currency, 3, 1)
+
+        # Update Affixes UI (Row 4)
+        self.btn_update_affixes = QPushButton("Update Affix Database")
+        self.btn_update_affixes.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.lbl_update_status = QLabel("")
+        self.grid_layout.addWidget(self.btn_update_affixes, 4, 1)
+        self.grid_layout.addWidget(self.lbl_update_status, 4, 0)
+
+        # Control Buttons, Status & Log Toggle (Row 5)
+        self.lbl_status = QLabel("Ready")
+        
+        self.btn_start = QPushButton("Start")
+        self.btn_start.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_start.setToolTip("Start crafting. Make sure the game window is active.")
+        
+        self.btn_stop = QPushButton("Stop")
+        self.btn_stop.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_stop.setToolTip("Emergency stop (or F9).")
+        self.btn_stop.setEnabled(False)
+        
+        control_layout = QHBoxLayout()
+        control_layout.addWidget(self.btn_start)
+        control_layout.addWidget(self.btn_stop)
+        
+        # Log Panel Setup
+        self.log_text = QTextEdit()
+        self.log_text.setReadOnly(True)
+        self.log_text.setMinimumHeight(150)
+        self.log_text.setVisible(False)
+        
+        self.btn_toggle_logs = QToolButton()
+        self.btn_toggle_logs.setText("▼")
+        self.btn_toggle_logs.setAutoRaise(True)
+        self.btn_toggle_logs.setFixedSize(24, 24)
+        self.btn_toggle_logs.setCursor(Qt.CursorShape.PointingHandCursor)
+        
+        # Размещаем все элементы на одной строке (Row 5)
+        self.grid_layout.addWidget(self.lbl_status, 5, 0)
+        self.grid_layout.addLayout(control_layout, 5, 1)
+        self.grid_layout.addWidget(self.btn_toggle_logs, 5, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+        # Connections
+        self.btn_calib_orb.clicked.connect(lambda: self._open_selector("stash"))
+        self.btn_calib_item.clicked.connect(lambda: self._open_selector("item"))
+        self.btn_start.clicked.connect(self._on_start)
+        self.btn_stop.clicked.connect(self._on_stop)
+        self.btn_update_affixes.clicked.connect(self._on_update_affixes_clicked)
+        self.service_finished.connect(self._on_service_finished)
+        self.btn_toggle_logs.clicked.connect(self._toggle_logs)
+        self.btn_add_affix.clicked.connect(self._on_add_affix_clicked)
+        
+        self.grid_layout.setColumnStretch(1, 1)
+        main_layout.addLayout(self.grid_layout)
+        main_layout.addStretch()
+        main_layout.addWidget(self.log_text)
+
+        # Logger Setup
+        self.log_handler = QtLogHandler()
+        self.log_handler.log_emitted.connect(self.log_text.append)
+        logging.getLogger().addHandler(self.log_handler)
+        logging.getLogger().setLevel(logging.INFO)
+        self._load_settings()
+        
+    def reload_affix_combobox(self) -> None:
+        self.cb_affix.clear()
+
+        base_type_tag = self.cb_base_type.currentData()
+        if base_type_tag is None:
+            return
+
+        tablet_tags = {"waystone", "map", "area"}
+
+        try:
+            all_affixes = load_affixes()
+            filtered_affixes = [a for a in all_affixes if base_type_tag in a.get("item_classes", [])]
+
+            if base_type_tag in tablet_tags:
+                for affix in filtered_affixes:
+                    self.cb_affix.addItem(affix["text"])
+                    self.cb_affix.setItemData(self.cb_affix.count() - 1, affix["text"])
+                return
+
+            # --- Логика для основных предметов ---
+            from collections import OrderedDict
+
+            # 1. Группируем, сохраняя порядок появления групп в исходном списке
+            groups = OrderedDict()
+            for affix in filtered_affixes:
+                base_id = re.sub(r'\d+_?$', '', affix["id"])
+                if base_id not in groups:
+                    groups[base_id] = []
+                groups[base_id].append(affix)
+
+            def get_num(a):
+                m = re.search(r'(\d+)_?$', a["id"])
+                return int(m.group(1)) if m else 0
+
+            is_first = True
+            for base_id, affixes in groups.items():
+                # 2. Сортируем группу по убыванию номера (чтобы лучший был первым)
+                affixes.sort(key=get_num, reverse=True)
+                total = len(affixes)
+                
+                # 3. Добавляем разделитель между группами
+                if not is_first:
+                    self.cb_affix.insertSeparator(self.cb_affix.count())
+                is_first = False
+                
+                for i, affix in enumerate(affixes):
+                    display_text = affix["text"]
+                    # 4. Если в группе больше одного тира, добавляем нумерацию (T1, T2...)
+                    if total > 1:
+                        tier = i + 1
+                        display_text += f" (T{tier})"
+                        
+                    self.cb_affix.addItem(display_text)
+                    self.cb_affix.setItemData(self.cb_affix.count() - 1, affix["text"])
+
+        except (FileNotFoundError, ValueError) as e:
+            logger.error(f"Error loading affixes: {e}")
+            QMessageBox.critical(self, "Update error", f"Не удалось загрузить список аффиксов:\n{e!s}")
+            
+    def _on_affix_selected(self, text: str) -> None:
+        self.selected_affix = text
+
+    def _on_update_affixes_clicked(self) -> None:
+        self.btn_update_affixes.setEnabled(False)
+        self.btn_update_affixes.setText("Updating...")
+        self.lbl_update_status.setText("Downloading...")
+
+        def on_progress(msg: str) -> None:
+            QTimer.singleShot(0, lambda: self.lbl_update_status.setText(msg))
+
+        def worker() -> None:
+            try:
+                self._update_result = update_affixes(on_progress)
+                self._update_error = None
+            except (RuntimeError, PermissionError) as e:
+                self._update_error = e
+            finally:
+                QTimer.singleShot(0, self._on_update_finished)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_update_finished(self) -> None:
+        self.btn_update_affixes.setEnabled(True)
+        self.btn_update_affixes.setText("Update Affix BD")
+
+        if self._update_error:
+            QMessageBox.critical(self, "Error", str(self._update_error))
+            self.lbl_update_status.setText("Updating error")
+        else:
+            self.reload_affix_combobox()
+            res = self._update_result or 0
+            self.lbl_update_status.setText(f"База обновлена: {res} аффиксов")
+            QMessageBox.information(self, "Успех", "База аффиксов обновлена!")
+
+    def _on_affix_text_changed(self, text: str) -> None:
+        if not text:
+            return
+
+        model = self.cb_affix.model()
+        for i in range(model.rowCount()):
+            item_text = model.data(model.index(i, 0), Qt.ItemDataRole.DisplayRole)
+            if item_text and item_text.lower() == text.lower():
+                if self.cb_affix.currentIndex() != i:
+                    self.cb_affix.blockSignals(True)
+                    self.cb_affix.setCurrentIndex(i)
+                    self.cb_affix.blockSignals(False)
+                return
+
+    def _set_calibrated_state(self, button: QPushButton, name: str, coords: tuple[int, int, int]) -> None:
+        """Красит кнопку в зелёный и добавляет галочку после успешной калибровки."""
+        x, y, size = coords
+        button.setText(f"{name} ✓")
+        button.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(76, 175, 80, 0.25);
+                border: 1px solid #4CAF50;
+                border-radius: 4px;
+                padding: 4px 8px;
+            }
+        """)
+        button.setToolTip(f"Calibrated: ({x}, {y}), cell size: {size}px. Click to recalibrate.")
+
+    def _set_uncalibrated_state(self, button: QPushButton, name: str, tooltip: str) -> None:
+        """Сбрасывает кнопку в исходное состояние."""
+        button.setText(name)
+        button.setStyleSheet("")
+        button.setToolTip(tooltip)
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Enter:
+            if obj == self.btn_calib_orb and self.stash_cell_info:
+                self._show_preview(*self.stash_cell_info)
+            elif obj == self.btn_calib_item and self.item_cell_info:
+                self._show_preview(*self.item_cell_info)
+        elif event.type() == QEvent.Type.Leave:
+            self._hide_preview()
+        return super().eventFilter(obj, event)
+
+    def _show_preview(self, x: int, y: int, size: int) -> None:
+        logger.info(f"Preview: x={x}, y={y}, size={size}, screen={self.screen().geometry()}")
+        self._hide_preview()
+        self.preview_widget = CellPreview(x, y, size)
+        self.preview_widget.show()
+
+    def _hide_preview(self) -> None:
+        if self.preview_widget is not None:
+            self.preview_widget.close()
+            self.preview_widget = None
+
+    def _on_base_type_changed(self) -> None:
+        new_tag = self.cb_base_type.currentData()
+        
+        # 1. Сохраняем аффиксы текущей (старой) базы, если она была
+        if self.last_base_tag is not None and self.last_base_tag != new_tag:
+            self.affix_profiles[self.last_base_tag] = list(self.current_targets)
+            logger.debug(f"Saved {len(self.current_targets)} affixes for {self.last_base_tag}")
+
+        # 2. Очищаем UI
+        affixes_to_remove = list(self.current_targets)
+        for affix in affixes_to_remove:
+            self._remove_affix_row(affix)
+
+        # 3. Загружаем сохраненные аффиксы для новой базы
+        if new_tag and new_tag in self.affix_profiles:
+            for affix in self.affix_profiles[new_tag]:
+                self.cb_affix.setCurrentText(affix)
+                self._on_add_affix_clicked()
+            logger.debug(f"Loaded {len(self.affix_profiles[new_tag])} affixes for {new_tag}")
+        
+        # 4. Запоминаем текущую базу
+        self.last_base_tag = new_tag
+
+    def _open_selector(self, target: str) -> None:
+        # Сброс визуального состояния перед перекалибровкой
+        if target == "stash":
+            self._set_uncalibrated_state(self.btn_calib_orb, "Orb", "Calibrate currency cell.")
+        else:
+            self._set_uncalibrated_state(self.btn_calib_item, "Item", "Calibrate item cell.")
+        
+        selector = CellCalibrator()
+        if not hasattr(self, '_current_selector'):
+            self._current_selector = None
+        self._current_selector = selector
+
+        def on_calibration_finished(x: int, y: int, size: int) -> None:
+            coords = (x, y, size)
+            if target == "stash":
+                self.stash_cell_info = coords
+                self._set_calibrated_state(self.btn_calib_orb, "Orb", coords)
+            else:
+                self.item_cell_info = coords
+                self._set_calibrated_state(self.btn_calib_item, "Item", coords)
+            self.show()
+            self.raise_()
+
+        selector.calibration_finished.connect(on_calibration_finished)
+        selector.show()
+        
+    def _on_add_affix_clicked(self) -> None:
+        affix_text = self.cb_affix.currentData()
+        if not affix_text:
+            affix_text = re.sub(r'\s*\(T\d+\)$', '', self.cb_affix.currentText().strip())
+        
+        if not affix_text or affix_text in self.current_targets:
+            return
+
+        # Динамические строки начинаются с 3-й (после Calibration, Base, Target)
+        insert_row = 3 + len(self.current_targets)
+        
+        # Сдвигаем нижние элементы (орбы, кнопки) вниз
+        self._shift_rows_down(insert_row)
+
+        # Поле ввода (ровно в колонку 1)
+        line_edit = QLineEdit(affix_text)
+        line_edit.setReadOnly(True)
+        line_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.grid_layout.addWidget(line_edit, insert_row, 1)
+
+        # Кнопка удаления (ровно в колонку 3)
+        remove_btn = QToolButton()
+        remove_btn.setText("✕")
+        remove_btn.setAutoRaise(True)
+        remove_btn.setFixedSize(24, 24)
+        remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        remove_btn.clicked.connect(lambda checked=False, text=affix_text: self._remove_affix_row(text))
+        self.grid_layout.addWidget(remove_btn, insert_row, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+        self.current_targets.append(affix_text)
+        self.cb_affix.setCurrentText("")
+        self._update_window_size()
+
+    def _remove_affix_row(self, affix_text: str) -> None:
+        if affix_text not in self.current_targets:
+            return
+        self.current_targets.remove(affix_text)
+
+        # Ищем строку с этим текстом (начиная с 3-й)
+        for row in range(3, self.grid_layout.rowCount()):
+            item = self.grid_layout.itemAtPosition(row, 1)
+            if item and item.widget():
+                widget = item.widget()
+                if isinstance(widget, QLineEdit) and widget.text() == affix_text:
+                    # Удаляем поле
+                    self.grid_layout.removeWidget(widget)
+                    widget.deleteLater()
+                    
+                    # Удаляем крестик
+                    btn_item = self.grid_layout.itemAtPosition(row, 3)
+                    if btn_item and btn_item.widget():
+                        btn = btn_item.widget()
+                        self.grid_layout.removeWidget(btn)
+                        btn.deleteLater()
+
+                    # Сдвигаем нижние элементы вверх
+                    self._shift_rows_up(row)
+                    break
+        
+        self._update_window_size()
+        
+    def _shift_rows_down(self, start_row: int) -> None:
+        # Идем снизу вверх, чтобы не затереть элементы
+        for r in range(self.grid_layout.rowCount() - 1, start_row - 1, -1):
+            for c in range(4):
+                item = self.grid_layout.itemAtPosition(r, c)
+                if item:
+                    widget = item.widget()
+                    layout = item.layout()
+                    if widget:
+                        self.grid_layout.removeWidget(widget)
+                        self.grid_layout.addWidget(widget, r + 1, c)
+                    elif layout:
+                        self.grid_layout.removeItem(layout)
+                        self.grid_layout.addLayout(layout, r + 1, c)
+
+    def _shift_rows_up(self, start_row: int) -> None:
+        for r in range(start_row + 1, self.grid_layout.rowCount()):
+            for c in range(4):
+                item = self.grid_layout.itemAtPosition(r, c)
+                if item:
+                    widget = item.widget()
+                    layout = item.layout()
+                    if widget:
+                        self.grid_layout.removeWidget(widget)
+                        self.grid_layout.addWidget(widget, r - 1, c)
+                    elif layout:
+                        self.grid_layout.removeItem(layout)
+                        self.grid_layout.addLayout(layout, r - 1, c)
+
+    def _update_window_size(self) -> None:
+        # Заставляем Qt немедленно пересчитать размеры
+        self.centralWidget().layout().activate()
+        
+        # Сбрасываем ограничения размера
+        self.setMinimumSize(0, 0)
+        self.setMaximumSize(16777215, 16777215)
+        
+        # Получаем точный размер контента и ресайзим
+        target_height = self.centralWidget().layout().sizeHint().height()
+        self.resize(self.width(), target_height)
+      
+    def _get_settings_path(self) -> str:
+        # 1. Если запущены как .exe (PyInstaller)
+        if getattr(sys, 'frozen', False):
+            exe_dir = os.path.dirname(sys.executable)
+            settings_path = os.path.join(exe_dir, "chaoscraft_settings.json")
+            try:
+                with open(settings_path, "a", encoding="utf-8"):
+                    pass
+                return settings_path
+            except (PermissionError, OSError):
+                appdata = os.environ.get("APPDATA", os.path.expanduser("~"))
+                app_dir = os.path.join(appdata, "ChaosCraft")
+                os.makedirs(app_dir, exist_ok=True)
+                return os.path.join(app_dir, "chaoscraft_settings.json")
+
+        # 3. Запуск из исходников — корень проекта
+        return os.path.join(os.getcwd(), "chaoscraft_settings.json")
+
+    def _save_settings(self) -> None:
+        settings = {
+            "stash_cell_info": self.stash_cell_info,
+            "item_cell_info": self.item_cell_info,
+            "base_type_index": self.cb_base_type.currentIndex(),
+            "current_targets": self.current_targets,
+            "max_currency": self.spin_max_currency.value(),
+            "affix_profiles": self.affix_profiles,
+        }
+        try:
+            with open(self._get_settings_path(), "w", encoding="utf-8") as f:
+                json.dump(settings, f, indent=4)
+            logger.info("Settings saved.")
+        except Exception as e:
+            logger.error("Failed to save settings: %s", e)
+
+    def _load_settings(self) -> None:
+        path = self._get_settings_path()
+        if not os.path.exists(path):
+            return
+        
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                settings = json.load(f)
+            
+            if "affix_profiles" in settings:
+                self.affix_profiles = settings["affix_profiles"]
+
+            # 1. Загрузка калибровки
+            if settings.get("stash_cell_info"):
+                self.stash_cell_info = tuple(settings["stash_cell_info"])
+                self._set_calibrated_state(self.btn_calib_orb, "Orb", self.stash_cell_info)
+            if settings.get("item_cell_info"):
+                self.item_cell_info = tuple(settings["item_cell_info"])
+                self._set_calibrated_state(self.btn_calib_item, "Item", self.item_cell_info)
+            
+            # 2. Загрузка базового типа (блокируем сигналы, чтобы не сбросить аффиксы)
+            if "base_type_index" in settings:
+                self.cb_base_type.blockSignals(True)
+                self.cb_base_type.setCurrentIndex(settings["base_type_index"])
+                self.cb_base_type.blockSignals(False)
+                self.reload_affix_combobox()  # Обновляем список аффиксов под базу
+                self.last_base_tag = self.cb_base_type.currentData()
+            
+            # 3. Загрузка лимита орбов
+            if "max_currency" in settings:
+                self.spin_max_currency.setValue(settings["max_currency"])
+            
+            # 4. Восстановление добавленных аффиксов
+            if settings.get("current_targets"):
+                for affix in settings["current_targets"]:
+                    self.cb_affix.setCurrentText(affix) # Ставим в комбобокс
+                    self._on_add_affix_clicked()        # Добавляем в список
+            
+            logger.info("Settings loaded.")
+        except Exception as e:
+            logger.error("Failed to load settings: %s", e)
+
+    def _on_start(self) -> None:
+        # 1. Берем все аффиксы из списка
+        target_affixes = list(self.current_targets)
+
+        # 2. Берем аффикс из комбобокса (если он там есть)
+        cb_affix = self.cb_affix.currentData()
+        if not cb_affix:
+            # Если пользователь ввел текст вручную, очищаем от (T1)
+            cb_affix = re.sub(r'\s*\(T\d+\)$', '', self.cb_affix.currentText().strip())
+
+        # 3. Объединяем, если такого аффикса еще нет в списке
+        if cb_affix and cb_affix not in target_affixes:
+            target_affixes.append(cb_affix)
+
+        # 4. Проверка, что все готово
+        if not self.stash_cell_info or not self.item_cell_info or not target_affixes:
+            QMessageBox.warning(self, "Error", "Please calibrate both cells and enter a target affix.")
+            return
+
+        # --- DPI Scaling и вычисление центров ---
+        ratio = self.screen().devicePixelRatio()
+        
+        # Стэш
+        sx, sy, ssize = self.stash_cell_info
+        st_x = int((sx + ssize // 2) * ratio)
+        st_y = int((sy + ssize // 2) * ratio)
+        
+        # Инвентарь
+        ix, iy, isize = self.item_cell_info
+        it_x = int((ix + isize // 2) * ratio)
+        it_y = int((iy + isize // 2) * ratio)
+
+        logger.info(f"DPI: {ratio} | Stash click: ({st_x}, {st_y}) | Item click: ({it_x}, {it_y})")
+
+        config = Config(
+            stash_region=(st_x, st_y, 1, 1), # Передаем 1x1 пиксель в центре ячейки
+            item_region=(it_x, it_y, 1, 1),
+            target_affixes=target_affixes,
+            max_currency=self.spin_max_currency.value()
+        )
+        
+        input_ctrl = InputController()
+        clipboard_reader = ClipboardReader()
+        self.service = CraftingService(config, input_ctrl, clipboard_reader)
+
+        self.btn_start.setEnabled(False)
+        self.btn_stop.setEnabled(True)
+        self.lbl_status.setText("Переключитесь в игру! Старт через 3 сек...")
+
+        thread = threading.Thread(target=self._run_service_wrapper, daemon=True)
+        thread.start()
+
+    def _on_stop(self) -> None:
+        if self.service:
+            self.lbl_status.setText("Остановка...")
+            self.service.stop()
+
+    def _run_service_wrapper(self) -> None:
+        if self.service:
+            try:
+                result = self.service.run()
+                self.service_finished.emit(result)
+            except Exception:
+                logger.exception("Service thread crashed")
+                error_result = CraftResult(
+                    reason=StopReason.ERROR,
+                    attempts=0,
+                    currency_spent=0,
+                    elapsed_seconds=0.0,
+                    final_item=None
+                )
+                self.service_finished.emit(error_result)
+
+    def _on_service_finished(self, result: CraftResult) -> None:
+        logger.debug(f"DEBUG: _on_service_finished вызван! Reason: {result.reason}")
+        self.btn_start.setEnabled(True)
+        self.btn_stop.setEnabled(False)
+
+        if result.reason == StopReason.ERROR:
+            self.lbl_status.setText("Произошла ошибка")
+        else:
+            if result.reason == StopReason.TARGET_FOUND:
+                self.sound_service.play_success()
+            self.lbl_status.setText(
+                f"Готово! Попыток: {result.attempts}, Орбов: {result.currency_spent}"
+            )
+
+        self.raise_()
+        self.activateWindow()
+
+    def _toggle_logs(self) -> None:
+        if self.log_text.isVisible():
+            self.log_text.hide()
+            self.btn_toggle_logs.setText("▼")
+        else:
+            self.log_text.show()
+            self.btn_toggle_logs.setText("▲")
+        
+        self.centralWidget().layout().activate()
+        self.setMinimumSize(0, 0)
+        self.setMaximumSize(16777215, 16777215)
+        target_height = self.centralWidget().layout().sizeHint().height()
+        self.resize(self.width(), target_height)
+
+    def closeEvent(self, event) -> None:
+        self._save_settings()
+        super().closeEvent(event)
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())

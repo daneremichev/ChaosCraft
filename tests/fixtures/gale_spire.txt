@@ -1,0 +1,23 @@
+Item Class: Wands
+Rarity: Rare
+Gale Spire
+Bone Wand
+--------
+Requires: Level 16
+--------
+Item Level: 21
+--------
+Grants Skill: Level 6 Bone Blast
+--------
+{ Prefix Modifier "Beryl" (Tier: 11) — Mana }
++12(10-14) to maximum Mana
+{ Prefix Modifier "Ardent" (Tier: 5) — Damage, Elemental, Fire }
+Gain 16(16-18)% of Damage as Extra Fire Damage
+{ Prefix Modifier "Scholar's" (Tier: 6) — Damage, Caster }
+52(45-54)% increased Spell Damage
+{ Suffix Modifier "of Suffering" (Tier: 4) — Physical, Caster, Gem }
++2 to Level of all Physical Spell Skills
+{ Suffix Modifier "of Havoc" (Tier: 5) — Caster, Critical }
+35(34-39)% increased Critical Hit Chance for Spells
+{ Suffix Modifier "of Talent" (Tier: 7) — Caster, Speed }
+11(9-12)% increased Cast Speed

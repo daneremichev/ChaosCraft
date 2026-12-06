@@ -1,0 +1,54 @@
+{
+  "patch": "0.5.5f",
+  "generated_at": "2026-11-10T12:00:00Z",
+  "affixes": [
+    {
+      "id": "life_max_tier1",
+      "text": "to maximum Life",
+      "type": "suffix",
+      "tier": 1,
+      "item_classes": ["Wands", "Staves"],
+      "aliases": ["Life"]
+    },
+    {
+      "id": "mana_max_tier2",
+      "text": "to maximum Mana",
+      "type": "suffix",
+      "tier": 2,
+      "item_classes": ["Wands", "Staves"],
+      "aliases": ["Mana"]
+    },
+    {
+      "id": "crit_chance_tier3",
+      "text": "to Critical Strike Chance",
+      "type": "suffix",
+      "tier": 3,
+      "item_classes": ["Wands"],
+      "aliases": ["Crit"]
+    },
+    {
+      "id": "fire_damage_tier4",
+      "text": "Adds # to Fire Damage",
+      "type": "prefix",
+      "tier": 4,
+      "item_classes": ["Wands"],
+      "aliases": ["Fire"]
+    },
+    {
+      "id": "lightning_damage_tier5",
+      "text": "Adds # to Lightning Damage",
+      "type": "prefix",
+      "tier": 5,
+      "item_classes": ["Wands"],
+      "aliases": ["Lightning"]
+    },
+    {
+      "id": "cold_damage_tier6",
+      "text": "Adds # to Cold Damage",
+      "type": "prefix",
+      "tier": 6,
+      "item_classes": ["Wands"],
+      "aliases": ["Cold"]
+    }
+  ]
+}
