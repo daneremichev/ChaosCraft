@@ -1,9 +1,10 @@
 import logging
+
 import psutil
+import win32api
+import win32con
 import win32gui
 import win32process
-import win32con
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +14,7 @@ logger = logging.getLogger(__name__)
 GAME_PROCESS_NAMES = ("PathOfExileSteam.exe", "PathOfExile.exe")
 
 
-def focus_game_window(process_name: str) -> Optional[int]:
+def focus_game_window(process_name: str) -> int | None:
     """Фокусирует окно игры по имени процесса.
 
     Пробует переданное имя, затем известные имена PoE2 (Steam / standalone),
@@ -36,7 +37,7 @@ def focus_game_window(process_name: str) -> Optional[int]:
     return None
 
 
-def _find_visible_window(process_name: str) -> Optional[int]:
+def _find_visible_window(process_name: str) -> int | None:
     try:
         pids = [
             p.info['pid']
@@ -68,7 +69,7 @@ def _find_visible_window(process_name: str) -> Optional[int]:
 
     try:
         win32gui.EnumWindows(callback, None)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — pywin32 бросает error при остановке EnumWindows
         # EnumWindows может выбросить исключение, когда колбэк вернул False.
         # Это не ошибка, если hwnd уже найден.
         if hwnd is None:
@@ -87,18 +88,35 @@ def _focus_window(hwnd: int, process_name: str) -> None:
     if win32gui.IsIconic(hwnd):
         win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
 
+    # Windows блокирует SetForegroundWindow для фоновых потоков (foreground lock),
+    # причём SetForegroundWindow НЕ бросает исключение, а просто возвращает 0.
+    # Поэтому временно прикрепляем нашу input-очередь к очередям переднего
+    # и целевого окон, после чего BringWindowToTop/SetForegroundWindow срабатывают.
+    current_thread = win32api.GetCurrentThreadId()
+    target_thread, _ = win32process.GetWindowThreadProcessId(hwnd)
+    foreground = win32gui.GetForegroundWindow()
+    fg_thread, _ = win32process.GetWindowThreadProcessId(foreground)
+
+    attached = False
     try:
-        win32gui.SetForegroundWindow(hwnd)
-    except Exception:
-        foreground = win32gui.GetForegroundWindow()
-        fg_thread, _ = win32process.GetWindowThreadProcessId(foreground)
-        target_thread, _ = win32process.GetWindowThreadProcessId(hwnd)
-        try:
-            win32process.AttachThreadInput(fg_thread, target_thread, True)
-            win32gui.BringWindowToTop(hwnd)
-            win32gui.SetForegroundWindow(hwnd)
-        finally:
-            win32process.AttachThreadInput(fg_thread, target_thread, False)
+        win32process.AttachThreadInput(current_thread, fg_thread, True)
+        win32process.AttachThreadInput(current_thread, target_thread, True)
+        attached = True
+    except Exception as e:  # noqa: BLE001 — pywin32 кидает error, если поток уже мёртв
+        logger.debug("AttachThreadInput failed: %s", e)
+
+    try:
+        win32gui.BringWindowToTop(hwnd)
+        result = win32gui.SetForegroundWindow(hwnd)
+        if not result:
+            logger.warning("SetForegroundWindow returned 0 for hwnd=%s", hwnd)
+    finally:
+        if attached:
+            try:
+                win32process.AttachThreadInput(current_thread, target_thread, False)
+                win32process.AttachThreadInput(current_thread, fg_thread, False)
+            except Exception as e:  # noqa: BLE001
+                logger.debug("AttachThreadInput detach failed: %s", e)
 
     logger.info("Focused game window: %s (hwnd=%s)", process_name, hwnd)
 

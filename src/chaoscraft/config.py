@@ -52,7 +52,7 @@ class Config:
                 raise ValueError(f"{name} elements must be positive integers: {region}")
 
         if not self.target_affixes:
-            raise ValueError("target_affix cannot be empty")
+            raise ValueError("target_affixes cannot be empty")
 
 
 def save(config: Config, path: Path) -> None:

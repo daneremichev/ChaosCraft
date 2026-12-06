@@ -16,6 +16,8 @@ def is_target_affix_present(item: Item, target_affixes: list[str]) -> bool:
 
     for target in target_affixes:
         target_lower = target.lower()
+        if not target_lower:
+            continue
         for affix in item.affixes:
             # Remove content in parentheses, e.g., "+12(10-14) to maximum Mana" -> "+12 to maximum Mana"
             cleaned_affix = re.sub(r"\(.*?\)", "", affix).lower()

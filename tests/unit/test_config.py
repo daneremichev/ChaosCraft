@@ -1,6 +1,8 @@
-import pytest
 from pathlib import Path
-from chaoscraft.config import Config, save, load
+
+import pytest
+
+from chaoscraft.config import Config, load, save
 
 
 def test_round_trip_save_load(tmp_path: Path) -> None:
@@ -8,7 +10,7 @@ def test_round_trip_save_load(tmp_path: Path) -> None:
     original_config = Config(
         stash_region=(10, 20, 30, 40),
         item_region=(50, 60, 70, 80),
-        target_affix="Life",
+        target_affixes=["Life"],
         interval_min_ms=450,
         interval_max_ms=550,
         stop_hotkey="p",
@@ -30,7 +32,7 @@ def test_invalid_interval_min() -> None:
         Config(
             stash_region=(1, 2, 3, 4),
             item_region=(5, 6, 7, 8),
-            target_affix="test",
+            target_affixes=["test"],
             interval_min_ms=399,
         )
 
@@ -41,7 +43,7 @@ def test_invalid_interval_max() -> None:
         Config(
             stash_region=(1, 2, 3, 4),
             item_region=(5, 6, 7, 8),
-            target_affix="test",
+            target_affixes=["test"],
             interval_min_ms=500,
             interval_max_ms=500,
         )
@@ -53,17 +55,17 @@ def test_invalid_region_size() -> None:
         Config(
             stash_region=(1, 2, 3),  # Only 3 elements
             item_region=(5, 6, 7, 8),
-            target_affix="test",
+            target_affixes=["test"],
         )
 
 
 def test_empty_target_affix() -> None:
-    """Test that an empty target_affix raises ValueError."""
-    with pytest.raises(ValueError, match="target_affix cannot be empty"):
+    """Test that an empty target_affixes raises ValueError."""
+    with pytest.raises(ValueError, match="target_affixes cannot be empty"):
         Config(
             stash_region=(1, 2, 3, 4),
             item_region=(5, 6, 7, 8),
-            target_affix="",
+            target_affixes=[],
         )
 
 
