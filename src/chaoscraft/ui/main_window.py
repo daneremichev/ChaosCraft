@@ -297,10 +297,11 @@ class MainWindow(QMainWindow):
                     groups[base_id] = []
                 groups[base_id].append(affix)
 
-            # Distinct mods per type (for the drop-chance estimate). RePoE
-            # weights are uniform, so the chance per roll is ~1 / competitor count.
-            prefix_count = sum(1 for g in groups.values() if g[0]["type"] == "prefix")
-            suffix_count = sum(1 for g in groups.values() if g[0]["type"] == "suffix")
+            # Total prefix/suffix tiers (each tier is a separate entry) for the
+            # drop-chance estimate. RePoE spawn weights are uniform (all 1), so a
+            # specific tier is ~1 / total_tiers_of_its_type per affix roll.
+            total_prefix = sum(1 for a in filtered_affixes if a["type"] == "prefix")
+            total_suffix = sum(1 for a in filtered_affixes if a["type"] == "suffix")
 
             def get_num(a):
                 m = re.search(r'(\d+)_?$', a["id"])
@@ -329,14 +330,14 @@ class MainWindow(QMainWindow):
                     self.cb_affix.setItemData(idx, affix["text"])
 
                     affix_type = affix["type"]
-                    competitor_count = prefix_count if affix_type == "prefix" else suffix_count
-                    if competitor_count:
-                        chance = 100.0 / competitor_count
+                    total_tiers = total_prefix if affix_type == "prefix" else total_suffix
+                    if total_tiers:
+                        chance = 100.0 / total_tiers
                         tooltip = (
                             f"{affix['text']}\n"
                             f"Type: {affix_type.capitalize()}\n"
-                            f"Drop chance: ~{chance:.2f}% "
-                            f"(1 of {competitor_count} {affix_type} mods)"
+                            f"Drop chance (this tier): ~{chance:.2f}% "
+                            f"(1 of {total_tiers} {affix_type} tiers)"
                         )
                         self.cb_affix.setItemData(idx, tooltip, Qt.ItemDataRole.ToolTipRole)
 
