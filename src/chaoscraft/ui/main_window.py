@@ -303,48 +303,66 @@ class MainWindow(QMainWindow):
             total_prefix = sum(1 for a in filtered_affixes if a["type"] == "prefix")
             total_suffix = sum(1 for a in filtered_affixes if a["type"] == "suffix")
 
-            def get_num(a):
-                m = re.search(r'(\d+)_?$', a["id"])
-                return int(m.group(1)) if m else 0
+            # Split groups by type so prefixes and suffixes render in their own section.
+            prefix_groups = [
+                (bid, affixes) for bid, affixes in groups.items()
+                if affixes[0]["type"] == "prefix"
+            ]
+            suffix_groups = [
+                (bid, affixes) for bid, affixes in groups.items()
+                if affixes[0]["type"] == "suffix"
+            ]
 
-            is_first = True
-            for base_id, affixes in groups.items():
-                # 2. Сортируем группу по убыванию номера (чтобы лучший был первым)
-                affixes.sort(key=get_num, reverse=True)
-                total = len(affixes)
-                
-                # 3. Добавляем разделитель между группами
-                if not is_first:
-                    self.cb_affix.insertSeparator(self.cb_affix.count())
-                is_first = False
-                
-                for i, affix in enumerate(affixes):
-                    display_text = affix["text"]
-                    # 4. Если в группе больше одного тира, добавляем нумерацию (T1, T2...)
-                    if total > 1:
-                        tier = i + 1
-                        display_text += f" (T{tier})"
-                        
-                    idx = self.cb_affix.count()
-                    self.cb_affix.addItem(display_text)
-                    self.cb_affix.setItemData(idx, affix["text"])
-
-                    affix_type = affix["type"]
-                    total_tiers = total_prefix if affix_type == "prefix" else total_suffix
-                    if total_tiers:
-                        chance = 100.0 / total_tiers
-                        tooltip = (
-                            f"{affix['text']}\n"
-                            f"Type: {affix_type.capitalize()}\n"
-                            f"Drop chance (this tier): ~{chance:.2f}% "
-                            f"(1 of {total_tiers} {affix_type} tiers)"
-                        )
-                        self.cb_affix.setItemData(idx, tooltip, Qt.ItemDataRole.ToolTipRole)
+            self._add_affix_section("— Prefixes —", prefix_groups, total_prefix)
+            self._add_affix_section("— Suffixes —", suffix_groups, total_suffix)
 
         except (FileNotFoundError, ValueError) as e:
             logger.error(f"Error loading affixes: {e}")
             QMessageBox.critical(self, "Update error", f"Не удалось загрузить список аффиксов:\n{e!s}")
             
+    def _add_affix_section(self, title: str, groups: list, total_tiers: int) -> None:
+        if not groups:
+            return
+        self._add_affix_header(title)
+
+        def get_num(a):
+            m = re.search(r'(\d+)_?$', a["id"])
+            return int(m.group(1)) if m else 0
+
+        is_first = True
+        for base_id, affixes in groups:
+            # Sort each mod's tiers descending so the best tier is first.
+            affixes.sort(key=get_num, reverse=True)
+            total = len(affixes)
+
+            if not is_first:
+                self.cb_affix.insertSeparator(self.cb_affix.count())
+            is_first = False
+
+            for i, affix in enumerate(affixes):
+                display_text = affix["text"]
+                if total > 1:
+                    display_text += f" (T{i + 1})"
+
+                idx = self.cb_affix.count()
+                self.cb_affix.addItem(display_text)
+                self.cb_affix.setItemData(idx, affix["text"])
+
+                if total_tiers:
+                    chance = 100.0 / total_tiers
+                    tooltip = (
+                        f"{affix['text']}\n"
+                        f"Type: {affix['type'].capitalize()}\n"
+                        f"Drop chance (this tier): ~{chance:.2f}% "
+                        f"(1 of {total_tiers} {affix['type']} tiers)"
+                    )
+                    self.cb_affix.setItemData(idx, tooltip, Qt.ItemDataRole.ToolTipRole)
+
+    def _add_affix_header(self, text: str) -> None:
+        self.cb_affix.addItem(text)
+        item = self.cb_affix.model().item(self.cb_affix.count() - 1)
+        item.setEnabled(False)
+
     def _on_affix_selected(self, text: str) -> None:
         self.selected_affix = text
 
