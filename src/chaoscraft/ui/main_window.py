@@ -7,7 +7,7 @@ import threading
 import time
 from typing import Any
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -47,6 +47,9 @@ logger = logging.getLogger(__name__)
 
 class MainWindow(QMainWindow):
     service_finished = Signal(object)
+    item_detected = Signal()
+    update_finished = Signal()
+    update_progress = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -256,6 +259,9 @@ class MainWindow(QMainWindow):
         self.btn_stop.clicked.connect(self._on_stop)
         self.btn_update_affixes.clicked.connect(self._on_update_affixes_clicked)
         self.service_finished.connect(self._on_service_finished)
+        self.item_detected.connect(self._on_item_detect_finished)
+        self.update_finished.connect(self._on_update_finished)
+        self.update_progress.connect(self.lbl_update_status.setText)
         self.btn_toggle_logs.clicked.connect(self._toggle_logs)
         self.btn_add_affix.clicked.connect(self._on_add_affix_clicked)
         
@@ -383,7 +389,7 @@ class MainWindow(QMainWindow):
         self.lbl_update_status.setText("Downloading...")
 
         def on_progress(msg: str) -> None:
-            QTimer.singleShot(0, lambda: self.lbl_update_status.setText(msg))
+            self.update_progress.emit(msg)
 
         def worker() -> None:
             try:
@@ -392,7 +398,7 @@ class MainWindow(QMainWindow):
             except (RuntimeError, PermissionError) as e:
                 self._update_error = e
             finally:
-                QTimer.singleShot(0, self._on_update_finished)
+                self.update_finished.emit()
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -559,7 +565,7 @@ class MainWindow(QMainWindow):
                 logger.warning("Item detect failed: %s", e)
                 self._detect_error = f"Ошибка при определении предмета: {e}"
             finally:
-                QTimer.singleShot(0, self._on_item_detect_finished)
+                self.item_detected.emit()
 
         threading.Thread(target=worker, daemon=True).start()
 
