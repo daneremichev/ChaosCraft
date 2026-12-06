@@ -504,12 +504,14 @@ class MainWindow(QMainWindow):
             if target == "stash":
                 self.stash_cell_info = coords
                 self._set_calibrated_state(self.btn_calib_orb, "Orb", coords)
+                self.show()
+                self.raise_()
             else:
                 self.item_cell_info = coords
                 self._set_calibrated_state(self.btn_calib_item, "Item", coords)
+                # Не показываем окно ChaosCraft — автоопределению нужен фокус на игре.
+                # Окно вернём на передний план в _on_item_detect_finished.
                 self._auto_detect_item()
-            self.show()
-            self.raise_()
 
         selector.calibration_finished.connect(on_calibration_finished)
         selector.show()
@@ -551,8 +553,10 @@ class MainWindow(QMainWindow):
                 if not text:
                     self._detect_error = "Не удалось скопировать текст предмета."
                 else:
+                    logger.info("Item detect: copied %d chars", len(text))
                     self._detect_result = parse_item_text(text)
             except Exception as e:  # noqa: BLE001 — best-effort auto-detect
+                logger.warning("Item detect failed: %s", e)
                 self._detect_error = f"Ошибка при определении предмета: {e}"
             finally:
                 QTimer.singleShot(0, self._on_item_detect_finished)
@@ -560,36 +564,44 @@ class MainWindow(QMainWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_item_detect_finished(self) -> None:
-        if self._detect_error:
-            QMessageBox.warning(self, "Item detect", self._detect_error)
-            return
-        item = self._detect_result
-        if item is None:
-            return
+        try:
+            if self._detect_error:
+                QMessageBox.warning(self, "Item detect", self._detect_error)
+                return
+            item = self._detect_result
+            if item is None:
+                return
 
-        # 1. Редкость
-        if item.rarity != "Rare":
-            QMessageBox.warning(
-                self, "Rarity",
-                f"Предмет не Rare (редкость: {item.rarity}). "
-                "Chaos-крафт работает только с Rare-предметами.",
+            # 1. Редкость
+            if item.rarity != "Rare":
+                QMessageBox.warning(
+                    self, "Rarity",
+                    f"Предмет не Rare (редкость: {item.rarity}). "
+                    "Chaos-крафт работает только с Rare-предметами.",
+                )
+
+            # 2. Уровень предмета (задаём до выбора базы, чтобы фильтр применился)
+            if item.item_level:
+                self.item_level = item.item_level
+
+            # 3. Тип предмета -> выбор в списке
+            tag = item_class_to_tag(item.item_class)
+            if tag is not None:
+                idx = self.cb_base_type.findData(tag)
+                if idx >= 0:
+                    self.cb_base_type.setCurrentIndex(idx)
+
+            # Применяем фильтр по уровню к списку аффиксов
+            self.reload_affix_combobox()
+
+            logger.info(
+                "Item detect: class=%r tag=%r ilvl=%s rarity=%r",
+                item.item_class, tag, item.item_level, item.rarity,
             )
-
-        # 2. Уровень предмета (задаём до выбора базы, чтобы фильтр применился)
-        if item.item_level:
-            self.item_level = item.item_level
-
-        # 3. Тип предмета -> выбор в списке
-        tag = item_class_to_tag(item.item_class)
-        if tag is not None:
-            idx = self.cb_base_type.findData(tag)
-            if idx >= 0:
-                self.cb_base_type.setCurrentIndex(idx)
-
-        # Применяем фильтр по уровню к списку аффиксов
-        self.reload_affix_combobox()
-
-        self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
+            self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
+        finally:
+            self.show()
+            self.raise_()
 
     def _on_add_affix_clicked(self) -> None:
         affix_text = self.cb_affix.currentData()
@@ -719,9 +731,12 @@ class MainWindow(QMainWindow):
             "max_currency": self.spin_max_currency.value(),
             "affix_profiles": self.affix_profiles,
         }
+        path = self._get_settings_path()
+        temp_path = path + ".tmp"
         try:
-            with open(self._get_settings_path(), "w", encoding="utf-8") as f:
+            with open(temp_path, "w", encoding="utf-8") as f:
                 json.dump(settings, f, indent=4)
+            os.replace(temp_path, path)
             logger.info("Settings saved.")
         except (OSError, TypeError) as e:
             logger.error("Failed to save settings: %s", e)
