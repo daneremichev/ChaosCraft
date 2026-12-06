@@ -297,6 +297,11 @@ class MainWindow(QMainWindow):
                     groups[base_id] = []
                 groups[base_id].append(affix)
 
+            # Distinct mods per type (for the drop-chance estimate). RePoE
+            # weights are uniform, so the chance per roll is ~1 / competitor count.
+            prefix_count = sum(1 for g in groups.values() if g[0]["type"] == "prefix")
+            suffix_count = sum(1 for g in groups.values() if g[0]["type"] == "suffix")
+
             def get_num(a):
                 m = re.search(r'(\d+)_?$', a["id"])
                 return int(m.group(1)) if m else 0
@@ -319,8 +324,21 @@ class MainWindow(QMainWindow):
                         tier = i + 1
                         display_text += f" (T{tier})"
                         
+                    idx = self.cb_affix.count()
                     self.cb_affix.addItem(display_text)
-                    self.cb_affix.setItemData(self.cb_affix.count() - 1, affix["text"])
+                    self.cb_affix.setItemData(idx, affix["text"])
+
+                    affix_type = affix["type"]
+                    competitor_count = prefix_count if affix_type == "prefix" else suffix_count
+                    if competitor_count:
+                        chance = 100.0 / competitor_count
+                        tooltip = (
+                            f"{affix['text']}\n"
+                            f"Type: {affix_type.capitalize()}\n"
+                            f"Drop chance: ~{chance:.2f}% "
+                            f"(1 of {competitor_count} {affix_type} mods)"
+                        )
+                        self.cb_affix.setItemData(idx, tooltip, Qt.ItemDataRole.ToolTipRole)
 
         except (FileNotFoundError, ValueError) as e:
             logger.error(f"Error loading affixes: {e}")

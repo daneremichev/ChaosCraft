@@ -1,11 +1,23 @@
+import logging
 import sys
 
 from PySide6.QtWidgets import QApplication
 
+from chaoscraft.config import get_log_path
 from chaoscraft.ui.main_window import MainWindow
 
 
+def _configure_logging() -> None:
+    handler = logging.FileHandler(get_log_path(), encoding="utf-8")
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+    )
+    logging.getLogger().addHandler(handler)
+    logging.getLogger().setLevel(logging.INFO)
+
+
 def main() -> None:
+    _configure_logging()
     app = QApplication(sys.argv)
     window = MainWindow()
     window.show()

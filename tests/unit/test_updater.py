@@ -47,6 +47,25 @@ def test_weapon_tag_expands_to_weapon_slots():
     assert "wand" in classes and "bow" in classes and "spear" in classes
 
 
+def test_unique_generation_type_is_filtered_out():
+    raw = {
+        "UniqueOnly": _mod(
+            [{"tag": "ring", "weight": 1}],
+            generation_type="unique",
+            text="unique-only mod",
+        ),
+        "Prefix": _mod(
+            [{"tag": "ring", "weight": 1}],
+            generation_type="prefix",
+            text="prefix mod",
+        ),
+    }
+    converted = convert_repow_to_internal(raw)
+    ids = {c["id"] for c in converted}
+    assert "Prefix" in ids
+    assert "UniqueOnly" not in ids
+
+
 def test_one_hand_weapon_tag_excludes_two_hand_slots():
     raw = {
         "TestOneHand": _mod(

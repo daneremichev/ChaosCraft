@@ -48,11 +48,12 @@ def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
     }
     
     for affix_id, details in raw_data.items():
-        # Filter: domain must be one of ('item', 'map', 'area') and type must be prefix, suffix, or unique
+        # Filter: only explicit prefix/suffix mods (chaos-orbable). 'unique' mods
+        # only appear on unique items and cannot be targeted by chaos slamming.
         domain = details.get("domain")
         gen_type = details.get("generation_type")
         
-        if domain in ("item", "map", "area") and gen_type in ("prefix", "suffix", "unique"):
+        if domain in ("item", "map", "area") and gen_type in ("prefix", "suffix"):
             # Filter essence-only mods
             if details.get("is_essence_only") is True:
                 continue

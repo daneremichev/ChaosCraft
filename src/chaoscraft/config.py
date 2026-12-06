@@ -25,6 +25,15 @@ def get_user_affix_path() -> Path:
     return base / "data" / "affixes" / "poe2_current.json"
 
 
+def get_log_path() -> Path:
+    """Get the path to the log file (next to the exe in frozen mode)."""
+    if getattr(sys, "frozen", False):
+        base = Path(sys.executable).parent
+    else:
+        base = Path(__file__).resolve().parents[2]
+    return base / "chaoscraft.log"
+
+
 @dataclass
 class Config:
     stash_region: tuple[int, int, int, int]
