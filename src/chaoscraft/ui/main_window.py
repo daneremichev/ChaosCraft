@@ -124,6 +124,9 @@ class MainWindow(QMainWindow):
         for text, data in [
             ("Wands", "wand"), ("Sceptres", "sceptre"), ("Bows", "bow"),
             ("Crossbows", "crossbow"), ("Staves", "staff"),
+            ("Axes", "axe"), ("Swords", "sword"), ("Maces", "mace"),
+            ("Daggers", "dagger"), ("Claws", "claw"), ("Spears", "spear"),
+            ("Flails", "flail"), ("Warstaves", "warstaff"),
         ]:
             self.cb_base_type.addItem(text, data)
         self.cb_base_type.insertSeparator(self.cb_base_type.count())
@@ -134,9 +137,16 @@ class MainWindow(QMainWindow):
         ]:
             self.cb_base_type.addItem(text, data)
         self.cb_base_type.insertSeparator(self.cb_base_type.count())
+        # Off-hand
+        for text, data in [
+            ("Quivers", "quiver"), ("Focuses", "focus"), ("Traps", "trap"),
+        ]:
+            self.cb_base_type.addItem(text, data)
+        self.cb_base_type.insertSeparator(self.cb_base_type.count())
         # Jewelry
         for text, data in [
             ("Rings", "ring"), ("Amulets", "amulet"), ("Belts", "belt"),
+            ("Talismans", "talisman"),
         ]:
             self.cb_base_type.addItem(text, data)
         self.cb_base_type.insertSeparator(self.cb_base_type.count())

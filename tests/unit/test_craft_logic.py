@@ -11,6 +11,8 @@ from chaoscraft.domain.models import Item, StopReason
         (("+12 TO MAXIMUM MANA",), ["maximum mana"], True),  # Case insensitive
         (("+10 Life", "+5 Fire Resistance"), ["Life"], True),  # Substring
         (("+12(10-14) to maximum Mana",), ["maximum Mana"], True),  # Ignoring parentheses
+        (("+12 to Strength",), ["+(5-8) to [Strength|Strength]"], True),  # RePoE template
+        (("Adds 6 to 9 Fire Damage",), ["Adds (5-7) to (8-10) [FireDamage|Fire Damage]"], True),  # RePoE template
         (("+12 to maximum Mana",), [], False),  # Empty target
         (("+12 to maximum Mana",), ["not an affix"], False),  # No match
     ],

@@ -24,6 +24,28 @@ def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
         "flail", "claw", "dagger", "warstaff", "talisman", "waystone",
         "low_tier_map"
     }
+
+    # RePoE tags many mods with generic/hierarchical tags instead of a concrete
+    # slot (e.g. a defence mod tagged 'str_armour' applies to every armour slot,
+    # and '% increased Physical Damage' is tagged 'weapon'). Expand these to the
+    # concrete slots they cover so they aren't dropped.
+    ARMOUR_SLOTS = ("body_armour", "helmet", "gloves", "boots", "shield")
+    ONE_HAND_WEAPONS = ("wand", "sceptre", "dagger", "claw", "sword", "axe", "mace", "flail")
+    TWO_HAND_WEAPONS = ("staff", "warstaff", "bow", "crossbow", "spear")
+
+    TAG_TO_SLOTS = {
+        "armour": ARMOUR_SLOTS,
+        "str_armour": ARMOUR_SLOTS,
+        "dex_armour": ARMOUR_SLOTS,
+        "int_armour": ARMOUR_SLOTS,
+        "str_dex_armour": ARMOUR_SLOTS,
+        "str_int_armour": ARMOUR_SLOTS,
+        "dex_int_armour": ARMOUR_SLOTS,
+        "str_dex_int_armour": ARMOUR_SLOTS,
+        "weapon": ONE_HAND_WEAPONS + TWO_HAND_WEAPONS,
+        "one_hand_weapon": ONE_HAND_WEAPONS,
+        "two_hand_weapon": TWO_HAND_WEAPONS,
+    }
     
     for affix_id, details in raw_data.items():
         # Filter: domain must be one of ('item', 'map', 'area') and type must be prefix, suffix, or unique
@@ -48,14 +70,19 @@ def convert_repow_to_internal(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
             if is_corrupted:
                 continue
 
-            # Extract item classes from spawn_weights where weight > 0
-            item_classes = [
-                sw["tag"] for sw in spawn_weights 
+            # Extract spawn tags where weight > 0
+            spawn_tags = [
+                sw["tag"] for sw in spawn_weights
                 if sw.get("weight", 0) > 0
             ]
-            
-            # Filter item_classes to only include those in the whitelist
-            filtered_item_classes = [tc for tc in item_classes if tc in ALLOWED_ITEM_CLASSES]
+
+            # Keep direct slot tags, then expand generic/hierarchical tags
+            # (e.g. 'str_armour' -> all armour slots).
+            filtered_item_classes = [t for t in spawn_tags if t in ALLOWED_ITEM_CLASSES]
+            for tag in spawn_tags:
+                for slot in TAG_TO_SLOTS.get(tag, ()):
+                    if slot not in filtered_item_classes:
+                        filtered_item_classes.append(slot)
 
             # If domain is 'area' or 'map', ensure 'waystone' is in the list
             if domain in ("area", "map") and "waystone" not in filtered_item_classes:
