@@ -53,6 +53,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
+        # Окно программы всегда поверх игры, даже без фокуса.
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
         self.setWindowTitle("Chaos Craft")
 
         icon_path = get_resource_path("chaoscraft.assets", "icon.png")
