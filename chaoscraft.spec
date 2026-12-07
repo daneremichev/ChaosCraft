@@ -1,13 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_data_files
 
 block_cipher = None
 
-# Плагины QtMultimedia + audio (без них звук в exe не работает)
-pyside6_multimedia_datas = collect_data_files(
-    'PySide6',
-    includes=['plugins/multimedia/*', 'plugins/audio/*'],
-)
 a = Analysis(
     ['src/chaoscraft/main.py'],
     pathex=['src'],
@@ -15,8 +9,8 @@ a = Analysis(
         ('src/chaoscraft/assets', 'chaoscraft/assets'),
         ('src/chaoscraft/data/affixes/poe2_current.json', 'chaoscraft/data/affixes'),
         ('src/chaoscraft/data/affixes/poe2_sample.json', 'chaoscraft/data/affixes'),
-    ] + pyside6_multimedia_datas,
-    hiddenimports=['keyboard', 'PySide6.QtMultimedia'],
+    ],
+    hiddenimports=['keyboard'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
