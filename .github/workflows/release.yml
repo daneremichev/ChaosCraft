@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install pyinstaller
+
+      - name: Build exe
+        run: pyinstaller chaoscraft.spec --clean --noconfirm
+
+      - name: Copy affix data
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\ChaosCraft\data\affixes | Out-Null
+          Copy-Item src\chaoscraft\data\affixes\poe2_current.json dist\ChaosCraft\data\affixes\ -Force
+          Copy-Item src\chaoscraft\data\affixes\poe2_sample.json dist\ChaosCraft\data\affixes\ -Force
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\ChaosCraft -DestinationPath "ChaosCraft-${{ github.ref_name }}-win64.zip"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ChaosCraft-*-win64.zip
+          generate_release_notes: true
