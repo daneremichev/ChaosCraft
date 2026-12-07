@@ -14,7 +14,16 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['tkinter'],
+    excludes=[
+        'tkinter',
+        # QML/Quick/Pdf не используются (чистое QWidget-приложение)
+        'PySide6.QtQml',
+        'PySide6.QtQmlModels',
+        'PySide6.QtQmlWorkerScript',
+        'PySide6.QtQuick',
+        'PySide6.QtQuickWidgets',
+        'PySide6.QtPdf',
+    ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,
