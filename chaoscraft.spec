@@ -29,6 +29,11 @@ a = Analysis(
     cipher=block_cipher,
     noarchive=False,
 )
+
+# Убираем неиспользуемые Qt-библиотеки (QML/Quick/Pdf) — QWidget-приложение их не использует.
+_UNUSED_QT_LIBS = ('Qt6Qml', 'Qt6Quick', 'Qt6Pdf')
+a.binaries = [b for b in a.binaries if not any(n in b[0] for n in _UNUSED_QT_LIBS)]
+
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
