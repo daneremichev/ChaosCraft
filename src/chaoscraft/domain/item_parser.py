@@ -95,10 +95,10 @@ def parse_item_text(raw: str) -> Item:
         components.add("int")
     defence_components = frozenset(components)
 
-    affixes = []
-    fractured_affixes = []
-    current_affix = None
-    current_type = None
+    affixes: list[str] = []
+    fractured_affixes: list[str] = []
+    current_affix: list[str] | None = None
+    current_type: str | None = None
 
     for section in sections[1:]:
         lines = section.strip().split("\n")

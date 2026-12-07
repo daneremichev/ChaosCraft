@@ -1,5 +1,6 @@
 import logging
 import sys
+from logging.handlers import RotatingFileHandler
 
 from PySide6.QtWidgets import QApplication
 
@@ -8,7 +9,9 @@ from chaoscraft.ui.main_window import MainWindow
 
 
 def _configure_logging() -> None:
-    handler = logging.FileHandler(get_log_path(), encoding="utf-8")
+    handler = RotatingFileHandler(
+        get_log_path(), encoding="utf-8", maxBytes=2_000_000, backupCount=3
+    )
     handler.setFormatter(
         logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     )

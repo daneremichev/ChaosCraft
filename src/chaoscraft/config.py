@@ -1,8 +1,6 @@
-import json
 import logging
-import os
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
@@ -10,6 +8,7 @@ from pathlib import Path
 def get_resource_path(package: str, resource: str) -> Path:
     """Get absolute path to resource using importlib.resources."""
     return Path(str(files(package) / resource))
+
 
 logger = logging.getLogger(__name__)
 
@@ -62,44 +61,3 @@ class Config:
 
         if not self.target_affixes:
             raise ValueError("target_affixes cannot be empty")
-
-
-def save(config: Config, path: Path) -> None:
-    """Saves the config to a JSON file atomically."""
-    temp_path = path.with_suffix(".tmp")
-    try:
-        # Convert dataclass to dict for JSON serialization
-        data = asdict(config)
-        # json.dump serializes tuples as JSON arrays; load() converts them back to tuples for region fields
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=4)
-
-        os.replace(temp_path, path)
-        logger.info("Configuration saved successfully to %s", path)
-    except Exception as e:
-        if temp_path.exists():
-            temp_path.unlink()
-        logger.error("Failed to save configuration: %s", e)
-        raise
-
-
-def load(path: Path) -> Config:
-    """Loads the config from a JSON file and restores tuple types."""
-    if not path.exists():
-        logger.error("Configuration file not found: %s", path)
-        raise FileNotFoundError(f"No configuration file at {path}")
-
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-
-        # Convert lists back to tuples for region fields
-        data["stash_region"] = tuple(data["stash_region"])
-        data["item_region"] = tuple(data["item_region"])
-
-        config = Config(**data)
-        logger.info("Configuration loaded successfully from %s", path)
-        return config
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
-        logger.error("Failed to parse configuration file %s: %s", path, e)
-        raise ValueError(f"Invalid configuration format in {path}: {e}") from e
