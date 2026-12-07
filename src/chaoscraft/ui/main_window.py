@@ -50,6 +50,7 @@ class MainWindow(QMainWindow):
     item_detected = Signal()
     update_finished = Signal()
     update_progress = Signal(str)
+    stop_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -75,6 +76,7 @@ class MainWindow(QMainWindow):
         self.affix_profiles: dict[str, list[str]] = {}
         self.last_base_tag: str | None = None
         self.preview_widget = None
+        self._stop_hotkey_handle: Any = None
         
         # UI Setup
         central_widget = QWidget()
@@ -88,13 +90,19 @@ class MainWindow(QMainWindow):
         self.btn_help.setAutoRaise(True)
         self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_help.setToolTip(
-            "Instructions:\n"
-            "1. Calibrate Stash and Item cells (Orb, Item).\n"
-            "2. Select Base Type and Target Affix.\n"
-            "3. Set Orbs limit.\n"
-            "4. Click Start.\n"
-            "5. Stop with hotkey (or Stop button).\n\n"
-            "Shift is pressed automatically. Do not touch it during crafting."
+            "ChaosCraft — автоматический chaos-крафт в Path of Exile 2.\n\n"
+            "Порядок работы:\n"
+            "1. Откалибруйте ячейки: Orb (валюта) и Item (предмет).\n"
+            "   Колёсико мыши меняет размер ячейки, средняя кнопка подтверждает.\n"
+            "2. Выберите Base Type и Target Affix (кнопка «+» добавляет цель).\n"
+            "3. Задайте Orbs Limit (лимит валюты).\n"
+            "4. Нажмите Start и переключитесь в игру (старт через 3 сек).\n"
+            "5. Остановка — клавиша F9 (работает и во время крафта).\n\n"
+            "Поведение:\n"
+            "• Окно всегда поверх игры. Во время автоопределения предмета и крафта\n"
+            "  клики и наведение мыши автоматически проходят сквозь окно в игру.\n"
+            "• Shift зажимается автоматически — не трогайте его во время крафта.\n"
+            "• Failsafe: при потере фокуса игры Shift отпускается, сетап перезапускается."
         )
 
         self.grid_layout.addWidget(self.btn_help, 0, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -267,6 +275,7 @@ class MainWindow(QMainWindow):
         self.update_progress.connect(self.lbl_update_status.setText)
         self.btn_toggle_logs.clicked.connect(self._toggle_logs)
         self.btn_add_affix.clicked.connect(self._on_add_affix_clicked)
+        self.stop_requested.connect(self._on_stop)
         
         self.grid_layout.setColumnStretch(1, 1)
         main_layout.addLayout(self.grid_layout)
@@ -458,6 +467,14 @@ class MainWindow(QMainWindow):
         button.setStyleSheet("")
         button.setToolTip(tooltip)
 
+    def _set_click_through(self, enabled: bool) -> None:
+        """Оставляет окно поверх экрана, но пропускает клики/наведение в игру."""
+        was_visible = self.isVisible()
+        self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enabled)
+        if was_visible:
+            self.show()
+            self.raise_()
+
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Enter:
             if obj == self.btn_calib_orb and self.stash_cell_info:
@@ -524,8 +541,8 @@ class MainWindow(QMainWindow):
             else:
                 self.item_cell_info = coords
                 self._set_calibrated_state(self.btn_calib_item, "Item", coords)
-                # Не показываем окно ChaosCraft — автоопределению нужен фокус на игре.
-                # Окно вернём на передний план в _on_item_detect_finished.
+                # Окно остаётся поверх экрана, но клики/наведение проходят сквозь него в игру
+                # (см. _set_click_through). Вернём на передний план в _on_item_detect_finished.
                 self._auto_detect_item()
 
         selector.calibration_finished.connect(on_calibration_finished)
@@ -576,6 +593,9 @@ class MainWindow(QMainWindow):
             finally:
                 self.item_detected.emit()
 
+        # Окно остаётся поверх экрана, но клики/наведение уходят в игру.
+        self._set_click_through(True)
+
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_item_detect_finished(self) -> None:
@@ -616,6 +636,7 @@ class MainWindow(QMainWindow):
             )
             self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
         finally:
+            self._set_click_through(False)
             self.show()
             self.raise_()
 
@@ -845,6 +866,18 @@ class MainWindow(QMainWindow):
         self.btn_stop.setEnabled(True)
         self.lbl_status.setText("Переключитесь в игру! Старт через 3 сек...")
 
+        # Окно остаётся поверх экрана, но клики уходят в игру.
+        self._set_click_through(True)
+
+        # Регистрируем глобальный стоп-хоткей F9 (работает даже при click-through).
+        try:
+            import keyboard
+            self._stop_hotkey_handle = keyboard.add_hotkey("f9", self.stop_requested.emit)
+        except Exception:
+            logger.warning("Не удалось зарегистрировать F9-хоткей (нужны права?). Фолбэк — опрос в цикле.", exc_info=True)
+            self._stop_hotkey_handle = None
+            self.lbl_status.setText("⚠ F9-хоткей недоступен (нет прав) — остановка не гарантирована.")
+
         thread = threading.Thread(target=self._run_service_wrapper, daemon=True)
         thread.start()
 
@@ -870,21 +903,30 @@ class MainWindow(QMainWindow):
                 self.service_finished.emit(error_result)
 
     def _on_service_finished(self, result: CraftResult) -> None:
-        logger.debug(f"DEBUG: _on_service_finished вызван! Reason: {result.reason}")
-        self.btn_start.setEnabled(True)
-        self.btn_stop.setEnabled(False)
+        try:
+            logger.debug("DEBUG: _on_service_finished вызван! Reason: %s", result.reason)
+            self.btn_start.setEnabled(True)
+            self.btn_stop.setEnabled(False)
 
-        if result.reason == StopReason.ERROR:
-            self.lbl_status.setText("Произошла ошибка")
-        else:
-            if result.reason == StopReason.TARGET_FOUND:
-                self.sound_service.play_success()
-            self.lbl_status.setText(
-                f"Готово! Попыток: {result.attempts}, Орбов: {result.currency_spent}"
-            )
-
-        self.raise_()
-        self.activateWindow()
+            if result.reason == StopReason.ERROR:
+                self.lbl_status.setText("Произошла ошибка")
+            else:
+                if result.reason == StopReason.TARGET_FOUND:
+                    self.sound_service.play_success()
+                self.lbl_status.setText(
+                    f"Готово! Попыток: {result.attempts}, Орбов: {result.currency_spent}"
+                )
+        finally:
+            if self._stop_hotkey_handle is not None:
+                try:
+                    import keyboard
+                    keyboard.remove_hotkey(self._stop_hotkey_handle)
+                except Exception:
+                    logger.warning("Не удалось снять F9-хоткей.", exc_info=True)
+                self._stop_hotkey_handle = None
+            self._set_click_through(False)
+            self.raise_()
+            self.activateWindow()
 
     def _toggle_logs(self) -> None:
         if self.log_text.isVisible():
@@ -901,6 +943,17 @@ class MainWindow(QMainWindow):
         self.resize(self.width(), target_height)
 
     def closeEvent(self, event) -> None:
+        # Останавливаем крафт (сервис отпустит Shift в finally) и снимаем глобальный хоткей,
+        # чтобы колбэк F9 не эмитил сигнал в уничтожаемый QObject.
+        if self.service:
+            self.service.stop()
+        if self._stop_hotkey_handle is not None:
+            try:
+                import keyboard
+                keyboard.remove_hotkey(self._stop_hotkey_handle)
+            except Exception:
+                logger.warning("Не удалось снять F9-хоткей при закрытии.", exc_info=True)
+            self._stop_hotkey_handle = None
         self._save_settings()
         super().closeEvent(event)
 

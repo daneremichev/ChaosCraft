@@ -96,8 +96,8 @@ class InputController:
 
     def is_stop_hotkey_pressed(self) -> bool:
         import keyboard as kb
-        # Проверяем, зажата ли стрелка вниз (↓)
-        return bool(kb.is_pressed("down"))
+        # Проверяем, зажата ли клавиша остановки F9
+        return bool(kb.is_pressed("f9"))
 
     def press_shift(self) -> None:
         logger.debug("Pressing Shift")

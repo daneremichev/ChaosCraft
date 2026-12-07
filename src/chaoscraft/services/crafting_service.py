@@ -45,9 +45,9 @@ class CraftingService:
             need_setup = True
             next_micro_break = time.time() + random.uniform(10.0, 15.0)
             while not self.stop_event.is_set():
-                # Проверка на хоткей (Стрелка Вниз)
+                # Проверка на хоткей (F9)
                 if self.input_ctrl.is_stop_hotkey_pressed():
-                    logger.info("Нажата стрелка вниз! Стоп.")
+                    logger.info("Нажата F9! Стоп.")
                     self.stop_event.set()
                     break
 
