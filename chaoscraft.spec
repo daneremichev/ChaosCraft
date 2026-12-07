@@ -1,10 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files
 
 block_cipher = None
-
-# DLL Qt (обязательно для PySide6 в onedir)
-pyside6_binaries = collect_dynamic_libs('PySide6')
 
 # Плагины QtMultimedia + audio (без них звук в exe не работает)
 pyside6_multimedia_datas = collect_data_files(
@@ -14,17 +11,16 @@ pyside6_multimedia_datas = collect_data_files(
 a = Analysis(
     ['src/chaoscraft/main.py'],
     pathex=['src'],
-    binaries=pyside6_binaries,
     datas=[
         ('src/chaoscraft/assets', 'chaoscraft/assets'),
         ('src/chaoscraft/data/affixes/poe2_current.json', 'chaoscraft/data/affixes'),
         ('src/chaoscraft/data/affixes/poe2_sample.json', 'chaoscraft/data/affixes'),
     ] + pyside6_multimedia_datas,
-    hiddenimports=['pyautogui', 'pyperclip', 'pynput', 'PySide6', 'pydirectinput', 'psutil', 'win32api', 'win32gui', 'win32process', 'PySide6.QtMultimedia', 'PySide6.QtMultimediaWidgets', 'keyboard'],
+    hiddenimports=['keyboard', 'PySide6.QtMultimedia'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['tkinter'],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

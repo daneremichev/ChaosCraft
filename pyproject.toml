@@ -8,15 +8,12 @@ include = ["src/chaoscraft/assets/*"]
 
 [project]
 name = "chaoscraft"
-version = "0.1.14"
+version = "0.1.15"
 description = "Automation for crafting in Path of Exile 2 via chaos slam"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pyside6",
-    "pyautogui",
-    "pynput",
-    "pyperclip",
     "psutil",
     "pywin32; sys_platform == 'win32'",
     "pydirectinput>=1.0.4",
