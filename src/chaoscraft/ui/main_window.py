@@ -7,8 +7,8 @@ import threading
 import time
 from typing import Any
 
-from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QFont, QIcon, QRegion, QTransform
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -103,6 +103,24 @@ class _TitleBar(QFrame):
     def mouseReleaseEvent(self, event) -> None:
         self._drag_offset = None
         event.accept()
+
+    def paintEvent(self, event) -> None:
+        """Рисует фон тайтлбара со скруглёнными верхними углами."""
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = 8.0
+        w = float(self.width())
+        h = float(self.height())
+        path = QPainterPath()
+        path.moveTo(0.0, r)
+        path.arcTo(0.0, 0.0, 2 * r, 2 * r, 180.0, -90.0)
+        path.lineTo(w - r, 0.0)
+        path.arcTo(w - 2 * r, 0.0, 2 * r, 2 * r, 90.0, -90.0)
+        path.lineTo(w, h)
+        path.lineTo(0.0, h)
+        path.closeSubpath()
+        painter.fillPath(path, QColor("#080808"))
+        painter.end()
 
 
 class MainWindow(QMainWindow):
@@ -374,26 +392,6 @@ class MainWindow(QMainWindow):
         logging.getLogger().setLevel(logging.INFO)
         self._load_settings()
         self.setFixedWidth(self.minimumSizeHint().width())
-        self._update_rounded_mask()
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self._update_rounded_mask()
-
-    def _update_rounded_mask(self) -> None:
-        """Скругляет все углы окна маской (надёжно, в отличие от QSS на тайтлбаре)."""
-        radius = 12
-        w = self.width()
-        h = self.height()
-        if w <= 2 * radius or h <= 2 * radius:
-            return
-        region = QRegion(QRect(0, radius, w, h - 2 * radius))
-        region = region.united(QRegion(QRect(radius, 0, w - 2 * radius, h)))
-        region = region.united(QRegion(QRect(0, 0, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
-        region = region.united(QRegion(QRect(w - 2 * radius, 0, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
-        region = region.united(QRegion(QRect(0, h - 2 * radius, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
-        region = region.united(QRegion(QRect(w - 2 * radius, h - 2 * radius, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
-        self.setMask(region)
         
     def reload_affix_combobox(self) -> None:
         self.cb_affix.clear()
