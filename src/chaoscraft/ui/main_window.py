@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QCompleter,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -51,7 +52,7 @@ from chaoscraft.ui.theme import apply_dark_theme
 logger = logging.getLogger(__name__)
 
 
-class _TitleBar(QWidget):
+class _TitleBar(QFrame):
     """Кастомный тайтлбар: заголовок, кнопки и перетаскивание окна."""
 
     def __init__(self, window: QMainWindow, title: str, close_icon: QIcon, min_icon: QIcon) -> None:
@@ -60,8 +61,6 @@ class _TitleBar(QWidget):
         self._drag_offset = None
 
         self.setObjectName("titleBar")
-        # Без WA_StyledBackground кастомный QWidget не рисует QSS background-color.
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 5, 10, 5)

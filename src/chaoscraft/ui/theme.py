@@ -26,8 +26,14 @@ QDialog {
 QLabel {
     background-color: transparent;
 }
-QPushButton, QComboBox, QLineEdit, QSpinBox, QTextEdit {
+QPushButton, QComboBox, QLineEdit, QSpinBox {
     background-color: #242424;
+    color: #e0e0e0;
+    border: 1px solid #2e2e2e;
+    border-radius: 4px;
+}
+QTextEdit {
+    background-color: #161616;
     color: #e0e0e0;
     border: 1px solid #2e2e2e;
     border-radius: 4px;
@@ -49,6 +55,7 @@ QPushButton:pressed {
 QPushButton:disabled {
     color: #6a6a6a;
     background-color: #1c1c1c;
+    border: 1px solid #2e2e2e;
 }
 QToolButton {
     background-color: transparent;
@@ -126,6 +133,7 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 }
 #titleBar {
     background-color: #080808;
+    border: none;
     border-top-left-radius: 8px;
     border-top-right-radius: 8px;
 }
