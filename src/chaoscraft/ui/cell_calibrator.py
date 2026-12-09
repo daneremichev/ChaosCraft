@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QWidget
 
 class CellCalibrator(QWidget):
     calibration_finished = Signal(int, int, int)
+    calibration_cancelled = Signal()
 
     def __init__(self, initial_size: int = 30):
         super().__init__()
@@ -49,5 +50,11 @@ class CellCalibrator(QWidget):
         if event.button() == Qt.MouseButton.MiddleButton:
             self.timer.stop()
             self.calibration_finished.emit(self.x(), self.y(), self.cell_size)
+            self.close()
+            event.accept()
+        # Правая кнопка отменяет калибровку без сохранения координат.
+        elif event.button() == Qt.MouseButton.RightButton:
+            self.timer.stop()
+            self.calibration_cancelled.emit()
             self.close()
             event.accept()

@@ -213,7 +213,7 @@ class MainWindow(QMainWindow):
             "ChaosCraft — automated chaos crafting for Path of Exile 2.\n\n"
             "Workflow:\n"
             "1. Calibrate the cells: Orb (currency) and Item.\n"
-            "   Mouse wheel resizes the cell; middle click confirms.\n"
+            "   Mouse wheel resizes the cell; middle click confirms; right-click cancels.\n"
             "2. Pick a Base Type and a Target Affix (the '+' button adds a target).\n"
             "3. Set the Orbs Limit.\n"
             "4. Click Start and switch to the game (starts after 3 sec).\n"
@@ -665,9 +665,9 @@ class MainWindow(QMainWindow):
     def _open_selector(self, target: str) -> None:
         # Сброс визуального состояния перед перекалибровкой
         if target == "stash":
-            self._set_uncalibrated_state(self.btn_calib_orb, "Orb", "Calibrate currency cell. Scroll to resize, middle-click to confirm.")
+            self._set_uncalibrated_state(self.btn_calib_orb, "Orb", "Calibrate currency cell. Scroll to resize, middle-click to confirm, right-click to cancel.")
         else:
-            self._set_uncalibrated_state(self.btn_calib_item, "Item", "Calibrate item cell. Scroll to resize, middle-click to confirm.")
+            self._set_uncalibrated_state(self.btn_calib_item, "Item", "Calibrate item cell. Scroll to resize, middle-click to confirm, right-click to cancel.")
         
         selector = CellCalibrator()
         if not hasattr(self, '_current_selector'):
@@ -688,7 +688,20 @@ class MainWindow(QMainWindow):
                 # (см. _set_click_through). Вернём на передний план в _on_item_detect_finished.
                 self._auto_detect_item()
 
+        def on_calibration_cancelled() -> None:
+            # Отмена калибровки: возвращаем прежнее состояние ячейки (если она
+            # уже была откалибрована — зелёная галочка), иначе оставляем серым.
+            if target == "stash":
+                if self.stash_cell_info:
+                    self._set_calibrated_state(self.btn_calib_orb, "Orb", self.stash_cell_info)
+            elif self.item_cell_info:
+                self._set_calibrated_state(self.btn_calib_item, "Item", self.item_cell_info)
+            self.show()
+            self.raise_()
+            self._current_selector = None
+
         selector.calibration_finished.connect(on_calibration_finished)
+        selector.calibration_cancelled.connect(on_calibration_cancelled)
         selector.show()
 
     def _auto_detect_item(self) -> None:
