@@ -1,4 +1,4 @@
-"""Тёмная тема (#161616 поле, #242424 элементы, #080808 окантовка/панель) + шрифт Roboto."""
+"""Тёмная тема (#2b2b2b поле, #363636 элементы, #080808 окантовка/панель) + шрифт Roboto."""
 
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication
@@ -9,31 +9,26 @@ _FONT_FILES = ("fonts/Roboto-Regular.ttf", "fonts/Roboto-Bold.ttf")
 
 DARK_STYLESHEET = """
 QWidget {
-    background-color: #161616;
+    background-color: #2b2b2b;
     color: #e0e0e0;
 }
 QMainWindow {
     background-color: transparent;
 }
 QDialog {
-    background-color: #161616;
-}
-#mainContainer {
-    background-color: #161616;
-    border: 4px solid #080808;
-    border-radius: 12px;
+    background-color: #2b2b2b;
 }
 QLabel {
     background-color: transparent;
 }
 QPushButton, QComboBox, QLineEdit, QSpinBox {
-    background-color: #242424;
+    background-color: #363636;
     color: #e0e0e0;
     border: 1px solid #2e2e2e;
     border-radius: 4px;
 }
 QTextEdit {
-    background-color: #161616;
+    background-color: #363636;
     color: #e0e0e0;
     border: 1px solid #2e2e2e;
     border-radius: 4px;
@@ -49,15 +44,15 @@ QPushButton {
     padding: 0 8px;
 }
 QPushButton:hover {
-    background-color: #2e2e2e;
+    background-color: #424242;
     border-color: #3a3a3a;
 }
 QPushButton:pressed {
-    background-color: #1e1e1e;
+    background-color: #2a2a2a;
 }
 QPushButton:disabled {
     color: #6a6a6a;
-    background-color: #1c1c1c;
+    background-color: #2a2a2a;
 }
 QToolButton {
     background-color: transparent;
@@ -65,7 +60,7 @@ QToolButton {
     border-radius: 4px;
 }
 QToolButton:hover {
-    background-color: #2e2e2e;
+    background-color: #424242;
 }
 QLineEdit, QSpinBox, QComboBox {
     padding: 0 6px;
@@ -80,14 +75,14 @@ QComboBox::down-arrow {
     height: 10px;
 }
 QComboBox QAbstractItemView {
-    background-color: #242424;
+    background-color: #363636;
     color: #e0e0e0;
     border: 1px solid #2e2e2e;
     selection-background-color: #2f3b4a;
     selection-color: #ffffff;
 }
 QSpinBox::up-button, QSpinBox::down-button {
-    background-color: #2e2e2e;
+    background-color: #424242;
     border: none;
     width: 16px;
 }
@@ -105,7 +100,7 @@ QTextEdit {
     padding: 4px;
 }
 QToolTip {
-    background-color: #242424;
+    background-color: #363636;
     color: #e0e0e0;
     border: 1px solid #2e2e2e;
 }
@@ -114,7 +109,7 @@ QScrollBar:vertical {
     width: 10px;
 }
 QScrollBar::handle:vertical {
-    background: #2e2e2e;
+    background: #424242;
     border-radius: 5px;
     min-height: 20px;
 }
@@ -126,20 +121,18 @@ QScrollBar:horizontal {
     height: 10px;
 }
 QScrollBar::handle:horizontal {
-    background: #2e2e2e;
+    background: #424242;
     border-radius: 5px;
     min-width: 20px;
 }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
     width: 0;
 }
-#titleBar {
-    background-color: transparent;
-    border: none;
-}
 #titleBar QLabel {
-    background-color: transparent;
     color: #ffffff;
+}
+#mainBorderFrame, #contentArea, #titleBar {
+    background-color: transparent;
 }
 """
 
@@ -147,12 +140,12 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 def _dark_palette() -> QPalette:
     """Тёмная палитра для примитивов стиля (флажки, выделение и т.п.)."""
     palette = QPalette()
-    palette.setColor(QPalette.ColorRole.Window, QColor("#161616"))
+    palette.setColor(QPalette.ColorRole.Window, QColor("#2b2b2b"))
     palette.setColor(QPalette.ColorRole.WindowText, QColor("#e0e0e0"))
-    palette.setColor(QPalette.ColorRole.Base, QColor("#242424"))
+    palette.setColor(QPalette.ColorRole.Base, QColor("#363636"))
     palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#2e2e2e"))
     palette.setColor(QPalette.ColorRole.Text, QColor("#e0e0e0"))
-    palette.setColor(QPalette.ColorRole.Button, QColor("#242424"))
+    palette.setColor(QPalette.ColorRole.Button, QColor("#363636"))
     palette.setColor(QPalette.ColorRole.ButtonText, QColor("#e0e0e0"))
     palette.setColor(QPalette.ColorRole.BrightText, QColor("#ffffff"))
     palette.setColor(QPalette.ColorRole.Highlight, QColor("#2f3b4a"))

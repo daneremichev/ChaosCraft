@@ -52,6 +52,51 @@ from chaoscraft.ui.theme import apply_dark_theme
 logger = logging.getLogger(__name__)
 
 
+class _RoundedFrame(QFrame):
+    """QFrame, рисующий скруглённый фон сам (QSS border-radius не обрезает фон)."""
+
+    def __init__(
+        self,
+        color: str,
+        radius: int = 12,
+        round_top: bool = True,
+        round_bottom: bool = True,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._color = QColor(color)
+        self._radius = float(radius)
+        self._round_top = round_top
+        self._round_bottom = round_bottom
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = self._radius
+        w = float(self.width())
+        h = float(self.height())
+        path = QPainterPath()
+        if self._round_top:
+            path.moveTo(0.0, r)
+            path.arcTo(0.0, 0.0, 2 * r, 2 * r, 180.0, -90.0)
+            path.lineTo(w - r, 0.0)
+            path.arcTo(w - 2 * r, 0.0, 2 * r, 2 * r, 90.0, -90.0)
+        else:
+            path.moveTo(0.0, 0.0)
+            path.lineTo(w, 0.0)
+        if self._round_bottom:
+            path.lineTo(w, h - r)
+            path.arcTo(w - 2 * r, h - 2 * r, 2 * r, 2 * r, 0.0, -90.0)
+            path.lineTo(r, h)
+            path.arcTo(0.0, h - 2 * r, 2 * r, 2 * r, 270.0, -90.0)
+        else:
+            path.lineTo(w, h)
+            path.lineTo(0.0, h)
+        path.closeSubpath()
+        painter.fillPath(path, self._color)
+        painter.end()
+
+
 class _TitleBar(QFrame):
     """Кастомный тайтлбар: заголовок, кнопки и перетаскивание окна."""
 
@@ -108,7 +153,7 @@ class _TitleBar(QFrame):
         """Рисует фон тайтлбара со скруглёнными верхними углами."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        r = 8.0
+        r = 12.0
         w = float(self.width())
         h = float(self.height())
         path = QPainterPath()
@@ -134,9 +179,9 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         # Окно программы всегда поверх игры, даже без фокуса.
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setWindowTitle(self.WINDOW_TITLE)
 
@@ -163,11 +208,12 @@ class MainWindow(QMainWindow):
         self._stop_hotkey_handle: Any = None
         
         # UI Setup
-        central_widget = QWidget()
-        central_widget.setObjectName("mainContainer")
-        self.setCentralWidget(central_widget)
-        main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(4, 4, 4, 4)
+        self.main_border_frame = _RoundedFrame("#080808", 12, True, True)
+        self.main_border_frame.setObjectName("mainBorderFrame")
+        self.setCentralWidget(self.main_border_frame)
+        border_layout = QVBoxLayout(self.main_border_frame)
+        border_layout.setContentsMargins(1, 1, 1, 1)
+        border_layout.setSpacing(0)
         self.grid_layout = QGridLayout()
         self.grid_layout.setContentsMargins(14, 6, 14, 6)
 
@@ -175,7 +221,6 @@ class MainWindow(QMainWindow):
         _close_icon = QIcon(str(get_resource_path("chaoscraft.assets", "x.svg")))
         self.title_bar = _TitleBar(self, self.WINDOW_TITLE, _close_icon, _min_icon)
         self.lbl_title = self.title_bar.lbl_title
-        main_layout.addWidget(self.title_bar)
 
         self.btn_help = QToolButton()
         self.btn_help.setIcon(QIcon(str(get_resource_path("chaoscraft.assets", "lightbulb.svg"))))
@@ -381,9 +426,17 @@ class MainWindow(QMainWindow):
         self.stop_requested.connect(self._on_stop)
         
         self.grid_layout.setColumnStretch(1, 1)
-        main_layout.addLayout(self.grid_layout)
-        main_layout.addStretch()
-        main_layout.addWidget(self.log_text)
+        content_area = _RoundedFrame("#2b2b2b", 12, False, True)
+        content_area.setObjectName("contentArea")
+        content_layout = QVBoxLayout(content_area)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        content_layout.addLayout(self.grid_layout)
+        content_layout.addStretch()
+        content_layout.addWidget(self.log_text)
+
+        border_layout.addWidget(self.title_bar)
+        border_layout.addWidget(content_area)
 
         # Logger Setup
         self.log_handler = QtLogHandler()
@@ -840,9 +893,20 @@ class MainWindow(QMainWindow):
                         self.grid_layout.removeItem(layout)
                         self.grid_layout.addLayout(layout, r - 1, c)
 
+    def _refresh_layout(self) -> None:
+        """Сбрасывает кеши sizeHint вложенных контейнеров и пересчитывает корневой лейаут."""
+        central = self.centralWidget()
+        direct_children = Qt.FindChildOption.FindDirectChildrenOnly
+        for child in central.findChildren(QWidget, options=direct_children):
+            if child.layout() is not None:
+                child.updateGeometry()
+        root = central.layout()
+        root.invalidate()
+        root.activate()
+
     def _update_window_size(self) -> None:
         # Заставляем Qt немедленно пересчитать размеры
-        self.centralWidget().layout().activate()
+        self._refresh_layout()
         
         # Сбрасываем ограничения высоты (ширина зафиксирована в __init__)
         self.setMinimumHeight(0)
@@ -1079,7 +1143,7 @@ class MainWindow(QMainWindow):
             self.log_text.show()
             self.btn_toggle_logs.setIcon(self._icon_chevron_up)
         
-        self.centralWidget().layout().activate()
+        self._refresh_layout()
         self.setMinimumHeight(0)
         self.setMaximumHeight(16777215)
         target_height = self.centralWidget().layout().sizeHint().height()
