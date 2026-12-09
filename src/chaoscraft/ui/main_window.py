@@ -194,6 +194,8 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(4, 4, 4, 4)
         self.grid_layout = QGridLayout()
         self.grid_layout.setContentsMargins(14, 6, 14, 6)
+        self.grid_layout.setVerticalSpacing(8)
+        self.grid_layout.setHorizontalSpacing(8)
 
         _min_icon = QIcon(str(get_resource_path("chaoscraft.assets", "minus.svg")))
         _close_icon = QIcon(str(get_resource_path("chaoscraft.assets", "x.svg")))
