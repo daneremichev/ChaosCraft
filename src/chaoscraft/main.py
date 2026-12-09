@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication
 
 from chaoscraft.config import get_log_path
 from chaoscraft.ui.main_window import MainWindow
+from chaoscraft.ui.theme import apply_dark_theme
 
 
 def _configure_logging() -> None:
@@ -22,6 +23,7 @@ def _configure_logging() -> None:
 def main() -> None:
     _configure_logging()
     app = QApplication(sys.argv)
+    apply_dark_theme(app)
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

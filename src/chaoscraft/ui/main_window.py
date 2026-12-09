@@ -46,6 +46,7 @@ from chaoscraft.services.sound_service import SoundService
 from chaoscraft.ui.cell_calibrator import CellCalibrator
 from chaoscraft.ui.cell_preview import CellPreview
 from chaoscraft.ui.log_handler import QtLogHandler
+from chaoscraft.ui.theme import apply_dark_theme
 
 logger = logging.getLogger(__name__)
 
@@ -1017,6 +1018,7 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    apply_dark_theme(app)
     window = MainWindow()
     window.show()
     sys.exit(app.exec())
