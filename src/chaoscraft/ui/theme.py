@@ -19,7 +19,7 @@ QDialog {
     background-color: #161616;
 }
 #mainContainer {
-    background-color: #161616;
+    background-color: #080808;
     border: 4px solid #080808;
     border-radius: 12px;
 }
@@ -140,6 +140,10 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 #titleBar QLabel {
     background-color: transparent;
     color: #ffffff;
+}
+#contentArea {
+    background-color: transparent;
+    border: none;
 }
 """
 

@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QTransform
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -50,6 +50,30 @@ from chaoscraft.ui.log_handler import QtLogHandler
 from chaoscraft.ui.theme import apply_dark_theme
 
 logger = logging.getLogger(__name__)
+
+
+class _RoundedFrame(QFrame):
+    """QFrame, который сам рисует скруглённый фон с опциональной рамкой."""
+
+    def __init__(self, color: str, radius: int = 8, border_color: str | None = None, parent=None) -> None:
+        super().__init__(parent)
+        self._color = QColor(color)
+        self._radius = float(radius)
+        self._border = QColor(border_color) if border_color else None
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        r = self._radius
+        path = QPainterPath()
+        path.addRoundedRect(0.5, 0.5, float(self.width()) - 1.0, float(self.height()) - 1.0, r, r)
+        if self._border is not None:
+            painter.setPen(QPen(self._border, 1))
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._color)
+        painter.drawPath(path)
+        painter.end()
 
 
 class _TitleBar(QFrame):
@@ -381,9 +405,15 @@ class MainWindow(QMainWindow):
         self.stop_requested.connect(self._on_stop)
         
         self.grid_layout.setColumnStretch(1, 1)
-        main_layout.addLayout(self.grid_layout)
-        main_layout.addStretch()
-        main_layout.addWidget(self.log_text)
+        content_area = _RoundedFrame("#161616", 8, "#202020")
+        content_area.setObjectName("contentArea")
+        content_layout = QVBoxLayout(content_area)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        content_layout.addLayout(self.grid_layout)
+        content_layout.addStretch()
+        content_layout.addWidget(self.log_text)
+        main_layout.addWidget(content_area)
 
         # Logger Setup
         self.log_handler = QtLogHandler()
@@ -840,9 +870,20 @@ class MainWindow(QMainWindow):
                         self.grid_layout.removeItem(layout)
                         self.grid_layout.addLayout(layout, r - 1, c)
 
+    def _refresh_layout(self) -> None:
+        """Сбрасывает закэшированный sizeHint у вложенного контента и пересчитывает компоновку."""
+        central = self.centralWidget()
+        root_layout = central.layout()
+        for child in central.findChildren(
+            QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
+        ):
+            child.updateGeometry()
+        root_layout.invalidate()
+        root_layout.activate()
+
     def _update_window_size(self) -> None:
         # Заставляем Qt немедленно пересчитать размеры
-        self.centralWidget().layout().activate()
+        self._refresh_layout()
         
         # Сбрасываем ограничения высоты (ширина зафиксирована в __init__)
         self.setMinimumHeight(0)
@@ -1079,7 +1120,7 @@ class MainWindow(QMainWindow):
             self.log_text.show()
             self.btn_toggle_logs.setIcon(self._icon_chevron_up)
         
-        self.centralWidget().layout().activate()
+        self._refresh_layout()
         self.setMinimumHeight(0)
         self.setMaximumHeight(16777215)
         target_height = self.centralWidget().layout().sizeHint().height()
