@@ -51,6 +51,59 @@ from chaoscraft.ui.theme import apply_dark_theme
 logger = logging.getLogger(__name__)
 
 
+class _TitleBar(QWidget):
+    """Кастомный тайтлбар: заголовок, кнопки и перетаскивание окна."""
+
+    def __init__(self, window: QMainWindow, title: str, close_icon: QIcon, min_icon: QIcon) -> None:
+        super().__init__(window)
+        self._window = window
+        self._drag_offset = None
+
+        self.setObjectName("titleBar")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 5, 5, 5)
+        layout.setSpacing(4)
+
+        self.lbl_title = QLabel(title)
+        self.lbl_title.setStyleSheet("font-weight: bold;")
+        layout.addWidget(self.lbl_title)
+        layout.addStretch()
+
+        self.btn_min = QToolButton()
+        self.btn_min.setIcon(min_icon)
+        self.btn_min.setIconSize(QSize(16, 16))
+        self.btn_min.setFixedSize(26, 22)
+        self.btn_min.setAutoRaise(True)
+        self.btn_min.setToolTip("Minimize")
+        self.btn_min.clicked.connect(window.showMinimized)
+
+        self.btn_close = QToolButton()
+        self.btn_close.setIcon(close_icon)
+        self.btn_close.setIconSize(QSize(16, 16))
+        self.btn_close.setFixedSize(26, 22)
+        self.btn_close.setAutoRaise(True)
+        self.btn_close.setToolTip("Close")
+        self.btn_close.clicked.connect(window.close)
+
+        layout.addWidget(self.btn_min)
+        layout.addWidget(self.btn_close)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self._window.frameGeometry().topLeft()
+            event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_offset is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self._window.move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_offset = None
+        event.accept()
+
+
 class MainWindow(QMainWindow):
     WINDOW_TITLE = "Chaos Craft"
 
@@ -64,6 +117,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         # Окно программы всегда поверх игры, даже без фокуса.
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setWindowTitle(self.WINDOW_TITLE)
 
         icon_path = get_resource_path("chaoscraft.assets", "icon.png")
@@ -94,6 +148,12 @@ class MainWindow(QMainWindow):
         main_layout = QVBoxLayout(central_widget)
         self.grid_layout = QGridLayout()
 
+        _min_icon = QIcon(str(get_resource_path("chaoscraft.assets", "minus.svg")))
+        _close_icon = QIcon(str(get_resource_path("chaoscraft.assets", "x.svg")))
+        self.title_bar = _TitleBar(self, self.WINDOW_TITLE, _close_icon, _min_icon)
+        self.lbl_title = self.title_bar.lbl_title
+        main_layout.addWidget(self.title_bar)
+
         self.btn_help = QToolButton()
         self.btn_help.setIcon(QIcon(str(get_resource_path("chaoscraft.assets", "lightbulb.svg"))))
         self.btn_help.setIconSize(QSize(16, 16))
@@ -101,19 +161,19 @@ class MainWindow(QMainWindow):
         self.btn_help.setAutoRaise(True)
         self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_help.setToolTip(
-            "ChaosCraft — автоматический chaos-крафт в Path of Exile 2.\n\n"
-            "Порядок работы:\n"
-            "1. Откалибруйте ячейки: Orb (валюта) и Item (предмет).\n"
-            "   Колёсико мыши меняет размер ячейки, средняя кнопка подтверждает.\n"
-            "2. Выберите Base Type и Target Affix (кнопка «+» добавляет цель).\n"
-            "3. Задайте Orbs Limit (лимит валюты).\n"
-            "4. Нажмите Start и переключитесь в игру (старт через 3 сек).\n"
-            f"5. Остановка — клавиша {DEFAULT_STOP_HOTKEY.upper()} (работает и во время крафта).\n\n"
-            "Поведение:\n"
-            "• Окно всегда поверх игры. Во время автоопределения предмета и крафта\n"
-            "  клики и наведение мыши автоматически проходят сквозь окно в игру.\n"
-            "• Shift зажимается автоматически — не трогайте его во время крафта.\n"
-            "• Failsafe: при потере фокуса игры Shift отпускается, сетап перезапускается."
+            "ChaosCraft — automated chaos crafting for Path of Exile 2.\n\n"
+            "Workflow:\n"
+            "1. Calibrate the cells: Orb (currency) and Item.\n"
+            "   Mouse wheel resizes the cell; middle click confirms.\n"
+            "2. Pick a Base Type and a Target Affix (the '+' button adds a target).\n"
+            "3. Set the Orbs Limit.\n"
+            "4. Click Start and switch to the game (starts after 3 sec).\n"
+            f"5. Stop — the {DEFAULT_STOP_HOTKEY.upper()} key (works even while crafting).\n\n"
+            "Behavior:\n"
+            "• The window stays on top of the game. During item auto-detect and crafting,\n"
+            "  mouse clicks and hover pass through the window to the game.\n"
+            "• Shift is held automatically — don't touch it while crafting.\n"
+            "• Failsafe: if the game loses focus, Shift is released and setup restarts."
         )
 
         self.grid_layout.addWidget(self.btn_help, 0, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -224,24 +284,23 @@ class MainWindow(QMainWindow):
         self.grid_layout.addWidget(affix_label, 2, 0)
         self.grid_layout.addWidget(self.cb_affix, 2, 1)
 
-        # Max Currency Input (Row 3)
+        # Max Currency Input + Update DB (merged Row 3)
         currency_label = QLabel("Orbs Limit:")
         self.spin_max_currency = QSpinBox()
-        self.spin_max_currency.setMinimumWidth(200)
+        self.spin_max_currency.setMinimumWidth(90)
         self.spin_max_currency.setToolTip("Maximum amount of orbs to spend.")
         self.spin_max_currency.setRange(1, 9999)
         self.spin_max_currency.setValue(100)
         self.spin_max_currency.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        
-        self.grid_layout.addWidget(currency_label, 3, 0)
-        self.grid_layout.addWidget(self.spin_max_currency, 3, 1)
 
-        # Update Affixes UI (Row 4)
-        self.btn_update_affixes = QPushButton("Update Affix Database")
+        self.btn_update_affixes = QPushButton("Update DB")
         self.btn_update_affixes.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.lbl_update_status = QLabel("")
-        self.grid_layout.addWidget(self.btn_update_affixes, 4, 1)
-        self.grid_layout.addWidget(self.lbl_update_status, 4, 0)
+
+        self.grid_layout.addWidget(currency_label, 3, 0)
+        limits_layout = QHBoxLayout()
+        limits_layout.addWidget(self.spin_max_currency, 1)
+        limits_layout.addWidget(self.btn_update_affixes)
+        self.grid_layout.addLayout(limits_layout, 3, 1)
 
         # Control Buttons, Status & Log Toggle (Row 5)
         self.lbl_status = QLabel("Ready")
@@ -291,7 +350,7 @@ class MainWindow(QMainWindow):
         self.service_finished.connect(self._on_service_finished)
         self.item_detected.connect(self._on_item_detect_finished)
         self.update_finished.connect(self._on_update_finished)
-        self.update_progress.connect(self.lbl_update_status.setText)
+        self.update_progress.connect(self.lbl_status.setText)
         self.btn_toggle_logs.clicked.connect(self._toggle_logs)
         self.btn_add_affix.clicked.connect(self._on_add_affix_clicked)
         self.stop_requested.connect(self._on_stop)
@@ -307,6 +366,7 @@ class MainWindow(QMainWindow):
         logging.getLogger().addHandler(self.log_handler)
         logging.getLogger().setLevel(logging.INFO)
         self._load_settings()
+        self.setFixedWidth(self.minimumSizeHint().width())
         
     def reload_affix_combobox(self) -> None:
         self.cb_affix.clear()
@@ -423,7 +483,7 @@ class MainWindow(QMainWindow):
     def _on_update_affixes_clicked(self) -> None:
         self.btn_update_affixes.setEnabled(False)
         self.btn_update_affixes.setText("Updating...")
-        self.lbl_update_status.setText("Downloading...")
+        self.lbl_status.setText("Downloading...")
 
         def on_progress(msg: str) -> None:
             self.update_progress.emit(msg)
@@ -441,16 +501,16 @@ class MainWindow(QMainWindow):
 
     def _on_update_finished(self) -> None:
         self.btn_update_affixes.setEnabled(True)
-        self.btn_update_affixes.setText("Update Affix BD")
+        self.btn_update_affixes.setText("Update DB")
 
         if self._update_error:
             QMessageBox.critical(self, "Error", str(self._update_error))
-            self.lbl_update_status.setText("Updating error")
+            self.lbl_status.setText("Update failed")
         else:
             self.reload_affix_combobox()
             res = self._update_result or 0
-            self.lbl_update_status.setText(f"База обновлена: {res} аффиксов")
-            QMessageBox.information(self, "Успех", "База аффиксов обновлена!")
+            self.lbl_status.setText(f"DB updated: {res} affixes")
+            QMessageBox.information(self, "Success", "Affix database updated!")
 
     def _on_affix_text_changed(self, text: str) -> None:
         if not text:
@@ -490,11 +550,11 @@ class MainWindow(QMainWindow):
         """Оставляет окно поверх экрана, но пропускает клики/наведение в игру."""
         was_visible = self.isVisible()
         if enabled:
-            self.setWindowTitle(
-                f"{self.WINDOW_TITLE} — CLICK-THROUGH ON (mouse passes to game)"
-            )
+            title = f"{self.WINDOW_TITLE} — CLICK-THROUGH ON (mouse passes to game)"
         else:
-            self.setWindowTitle(self.WINDOW_TITLE)
+            title = self.WINDOW_TITLE
+        self.lbl_title.setText(title)
+        self.setWindowTitle(title)
         self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enabled)
         if was_visible:
             self.show()
@@ -759,9 +819,9 @@ class MainWindow(QMainWindow):
         # Заставляем Qt немедленно пересчитать размеры
         self.centralWidget().layout().activate()
         
-        # Сбрасываем ограничения размера
-        self.setMinimumSize(0, 0)
-        self.setMaximumSize(16777215, 16777215)
+        # Сбрасываем ограничения высоты (ширина зафиксирована в __init__)
+        self.setMinimumHeight(0)
+        self.setMaximumHeight(16777215)
         
         # Получаем точный размер контента и ресайзим
         target_height = self.centralWidget().layout().sizeHint().height()
@@ -995,8 +1055,8 @@ class MainWindow(QMainWindow):
             self.btn_toggle_logs.setIcon(self._icon_chevron_up)
         
         self.centralWidget().layout().activate()
-        self.setMinimumSize(0, 0)
-        self.setMaximumSize(16777215, 16777215)
+        self.setMinimumHeight(0)
+        self.setMaximumHeight(16777215)
         target_height = self.centralWidget().layout().sizeHint().height()
         self.resize(self.width(), target_height)
 

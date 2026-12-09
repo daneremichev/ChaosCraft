@@ -112,6 +112,14 @@ QScrollBar::handle:horizontal {
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
     width: 0;
 }
+#titleBar {
+    background-color: #1e1e1e;
+    border-bottom: 1px solid #2e2e2e;
+}
+#titleBar QLabel {
+    background-color: transparent;
+    color: #e0e0e0;
+}
 """
 
 
