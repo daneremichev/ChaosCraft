@@ -1,4 +1,4 @@
-"""Тёмная тема (#191919 фон, #202020 элементы) + шрифт Roboto."""
+"""Тёмная тема (#080808 фон, #202020 элементы) + шрифт Roboto."""
 
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication
@@ -9,11 +9,19 @@ _FONT_FILES = ("fonts/Roboto-Regular.ttf", "fonts/Roboto-Bold.ttf")
 
 DARK_STYLESHEET = """
 QWidget {
-    background-color: #191919;
+    background-color: #080808;
     color: #e0e0e0;
 }
-QMainWindow, QDialog {
-    background-color: #191919;
+QMainWindow {
+    background-color: transparent;
+}
+QDialog {
+    background-color: #080808;
+}
+#mainContainer {
+    background-color: #080808;
+    border: 1px solid #141414;
+    border-radius: 12px;
 }
 QLabel {
     background-color: transparent;
@@ -89,7 +97,7 @@ QToolTip {
     border: 1px solid #2e2e2e;
 }
 QScrollBar:vertical {
-    background: #191919;
+    background: #080808;
     width: 10px;
 }
 QScrollBar::handle:vertical {
@@ -101,7 +109,7 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
 }
 QScrollBar:horizontal {
-    background: #191919;
+    background: #080808;
     height: 10px;
 }
 QScrollBar::handle:horizontal {
@@ -113,8 +121,8 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
     width: 0;
 }
 #titleBar {
-    background-color: #1e1e1e;
-    border-bottom: 1px solid #2e2e2e;
+    background-color: transparent;
+    border-bottom: 1px solid #141414;
 }
 #titleBar QLabel {
     background-color: transparent;
@@ -126,7 +134,7 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 def _dark_palette() -> QPalette:
     """Тёмная палитра для примитивов стиля (флажки, выделение и т.п.)."""
     palette = QPalette()
-    palette.setColor(QPalette.ColorRole.Window, QColor("#191919"))
+    palette.setColor(QPalette.ColorRole.Window, QColor("#080808"))
     palette.setColor(QPalette.ColorRole.WindowText, QColor("#e0e0e0"))
     palette.setColor(QPalette.ColorRole.Base, QColor("#202020"))
     palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#242424"))

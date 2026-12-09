@@ -62,7 +62,7 @@ class _TitleBar(QWidget):
         self.setObjectName("titleBar")
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 5, 5, 5)
+        layout.setContentsMargins(12, 3, 6, 3)
         layout.setSpacing(4)
 
         self.lbl_title = QLabel(title)
@@ -73,7 +73,7 @@ class _TitleBar(QWidget):
         self.btn_min = QToolButton()
         self.btn_min.setIcon(min_icon)
         self.btn_min.setIconSize(QSize(16, 16))
-        self.btn_min.setFixedSize(26, 22)
+        self.btn_min.setFixedSize(24, 20)
         self.btn_min.setAutoRaise(True)
         self.btn_min.setToolTip("Minimize")
         self.btn_min.clicked.connect(window.showMinimized)
@@ -81,7 +81,7 @@ class _TitleBar(QWidget):
         self.btn_close = QToolButton()
         self.btn_close.setIcon(close_icon)
         self.btn_close.setIconSize(QSize(16, 16))
-        self.btn_close.setFixedSize(26, 22)
+        self.btn_close.setFixedSize(24, 20)
         self.btn_close.setAutoRaise(True)
         self.btn_close.setToolTip("Close")
         self.btn_close.clicked.connect(window.close)
@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         # Окно программы всегда поверх игры, даже без фокуса.
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.setWindowTitle(self.WINDOW_TITLE)
 
@@ -144,8 +145,10 @@ class MainWindow(QMainWindow):
         
         # UI Setup
         central_widget = QWidget()
+        central_widget.setObjectName("mainContainer")
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
+        main_layout.setContentsMargins(1, 1, 1, 1)
         self.grid_layout = QGridLayout()
 
         _min_icon = QIcon(str(get_resource_path("chaoscraft.assets", "minus.svg")))

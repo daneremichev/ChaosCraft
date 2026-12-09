@@ -31,7 +31,7 @@ a = Analysis(
 )
 
 # Убираем неиспользуемые Qt-библиотеки (QML/Quick/Pdf) — QWidget-приложение их не использует.
-_UNUSED_QT_LIBS = ('Qt6Qml', 'Qt6Quick', 'Qt6Pdf')
+_UNUSED_QT_LIBS = ('Qt6Qml', 'Qt6Quick', 'Qt6Pdf', 'opengl32sw')
 _kept = []
 _removed = []
 for _bin in a.binaries:
