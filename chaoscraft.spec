@@ -10,7 +10,7 @@ a = Analysis(
         ('src/chaoscraft/data/affixes/poe2_current.json', 'chaoscraft/data/affixes'),
         ('src/chaoscraft/data/affixes/poe2_sample.json', 'chaoscraft/data/affixes'),
     ],
-    hiddenimports=['keyboard'],
+    hiddenimports=['keyboard', 'PySide6.QtSvg'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -32,7 +32,17 @@ a = Analysis(
 
 # Убираем неиспользуемые Qt-библиотеки (QML/Quick/Pdf) — QWidget-приложение их не использует.
 _UNUSED_QT_LIBS = ('Qt6Qml', 'Qt6Quick', 'Qt6Pdf')
-a.binaries = [b for b in a.binaries if not any(n in b[0] for n in _UNUSED_QT_LIBS)]
+_kept = []
+_removed = []
+for _bin in a.binaries:
+    if any(_name in _bin[0] for _name in _UNUSED_QT_LIBS):
+        _removed.append(_bin[0])
+    else:
+        _kept.append(_bin)
+a.binaries = _kept
+print(f"[spec] Filtered {len(_removed)} unused Qt binaries ({', '.join(_UNUSED_QT_LIBS)}):")
+for _name in sorted(_removed):
+    print(f"[spec]   - {_name}")
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 

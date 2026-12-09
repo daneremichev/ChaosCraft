@@ -1,5 +1,4 @@
 import logging
-import threading
 import time
 
 import pywintypes
@@ -60,35 +59,13 @@ class ClipboardReader:
         return ""
 
     def read_item_text(self, timeout_s: float | None = None) -> str:
-        """
-        Читает текст из буфера обмена с жестким таймаутом.
-        """
+        """Polls the clipboard until non-empty item text appears, or raises TimeoutError."""
         timeout = timeout_s if timeout_s is not None else self.timeout_s
-        
-        # Since we are moving to win32clipboard and the user wants polling, 
-        # we can keep this as a fallback or a wrapper.
-        # To maintain compatibility with the existing threading logic for this method:
-        result = []
-        error = []
-
-        def _worker() -> None:
-            try:
-                text = self.get_clipboard_text()
-                result.append(text)
-            except Exception as e:  # noqa: BLE001 — worker-thread safety net
-                error.append(e)
-
-        t = threading.Thread(target=_worker, daemon=True)
-        t.start()
-        t.join(timeout)
-
-        if t.is_alive():
-            raise TimeoutError(f"Clipboard did not update within {timeout} seconds (thread hung).")
-
-        if error:
-            raise error[0]
-
-        if result and result[0]:
-            return str(result[0]).strip()
-
-        raise TimeoutError(f"Clipboard did not update within {timeout} seconds (empty).")
+        deadline = time.monotonic() + timeout
+        while True:
+            text = self.get_clipboard_text()
+            if text:
+                return text.strip()
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"Clipboard did not update within {timeout} seconds (empty).")
+            time.sleep(0.02)

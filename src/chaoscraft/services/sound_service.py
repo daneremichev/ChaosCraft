@@ -11,7 +11,7 @@ class SoundService:
 
     def play_success(self) -> None:
         try:
-            path = get_resource_path("chaoscraft", "assets/success.wav")
+            path = get_resource_path("chaoscraft.assets", "success.wav")
             if not path.exists():
                 logger.warning(f"Sound file not found: {path}")
                 return

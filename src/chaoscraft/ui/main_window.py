@@ -7,8 +7,8 @@ import threading
 import time
 from typing import Any
 
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -28,7 +28,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chaoscraft.config import Config, get_resource_path
+from chaoscraft.config import (
+    DEFAULT_GAME_PROCESS_NAME,
+    DEFAULT_STOP_HOTKEY,
+    Config,
+    get_resource_path,
+)
 from chaoscraft.data.loader import load_affixes
 from chaoscraft.data.updater import update_affixes
 from chaoscraft.domain.item_parser import item_class_to_tag, parse_item_text
@@ -46,6 +51,8 @@ logger = logging.getLogger(__name__)
 
 
 class MainWindow(QMainWindow):
+    WINDOW_TITLE = "Chaos Craft"
+
     service_finished = Signal(object)
     item_detected = Signal()
     update_finished = Signal()
@@ -56,7 +63,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         # Окно программы всегда поверх игры, даже без фокуса.
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setWindowTitle("Chaos Craft")
+        self.setWindowTitle(self.WINDOW_TITLE)
 
         icon_path = get_resource_path("chaoscraft.assets", "icon.png")
         if icon_path.exists():
@@ -71,6 +78,8 @@ class MainWindow(QMainWindow):
         self.sound_service = SoundService()
         self._update_error: Exception | None = None
         self._update_result: Any | None = None
+        self._detect_error: Any = None
+        self._detect_result: Any = None
         self.selected_affix: str | None = None
         self.current_targets: list[str] = []
         self.affix_profiles: dict[str, list[str]] = {}
@@ -85,7 +94,8 @@ class MainWindow(QMainWindow):
         self.grid_layout = QGridLayout()
 
         self.btn_help = QToolButton()
-        self.btn_help.setText("?")
+        self.btn_help.setIcon(QIcon(str(get_resource_path("chaoscraft.assets", "lightbulb.svg"))))
+        self.btn_help.setIconSize(QSize(20, 20))
         self.btn_help.setFixedSize(24, 24)
         self.btn_help.setAutoRaise(True)
         self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -97,7 +107,7 @@ class MainWindow(QMainWindow):
             "2. Выберите Base Type и Target Affix (кнопка «+» добавляет цель).\n"
             "3. Задайте Orbs Limit (лимит валюты).\n"
             "4. Нажмите Start и переключитесь в игру (старт через 3 сек).\n"
-            "5. Остановка — клавиша F9 (работает и во время крафта).\n\n"
+            f"5. Остановка — клавиша {DEFAULT_STOP_HOTKEY.upper()} (работает и во время крафта).\n\n"
             "Поведение:\n"
             "• Окно всегда поверх игры. Во время автоопределения предмета и крафта\n"
             "  клики и наведение мыши автоматически проходят сквозь окно в игру.\n"
@@ -144,7 +154,7 @@ class MainWindow(QMainWindow):
             ("Crossbows", "crossbow"), ("Staves", "staff"),
             ("Axes", "axe"), ("Swords", "sword"), ("Maces", "mace"),
             ("Daggers", "dagger"), ("Claws", "claw"), ("Spears", "spear"),
-            ("Flails", "flail"), ("Warstaves", "warstaff"),
+            ("Flails", "flail"), ("Quarterstaves", "warstaff"),
         ]:
             self.cb_base_type.addItem(text, data)
         self.cb_base_type.insertSeparator(self.cb_base_type.count())
@@ -203,7 +213,9 @@ class MainWindow(QMainWindow):
         self.reload_affix_combobox()
         self.cb_affix.activated.connect(self._on_affix_selected)
         
-        self.btn_add_affix = QPushButton("+")
+        self.btn_add_affix = QPushButton()
+        self.btn_add_affix.setIcon(QIcon(str(get_resource_path("chaoscraft.assets", "plus.svg"))))
+        self.btn_add_affix.setIconSize(QSize(20, 20))
         self.btn_add_affix.setFixedSize(24, 24)
         self.btn_add_affix.setStyleSheet("QPushButton { border: none; font-weight: bold; }")
         self.grid_layout.addWidget(self.btn_add_affix, 2, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -239,7 +251,7 @@ class MainWindow(QMainWindow):
         
         self.btn_stop = QPushButton("Stop")
         self.btn_stop.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.btn_stop.setToolTip("Emergency stop (or F9).")
+        self.btn_stop.setToolTip(f"Emergency stop (or {DEFAULT_STOP_HOTKEY.upper()}).")
         self.btn_stop.setEnabled(False)
         
         control_layout = QHBoxLayout()
@@ -253,7 +265,13 @@ class MainWindow(QMainWindow):
         self.log_text.setVisible(False)
         
         self.btn_toggle_logs = QToolButton()
-        self.btn_toggle_logs.setText("▼")
+        _chevron_path = str(get_resource_path("chaoscraft.assets", "chevron-down.svg"))
+        self._icon_chevron_down = QIcon(_chevron_path)
+        self._icon_chevron_up = QIcon(
+            self._icon_chevron_down.pixmap(QSize(20, 20)).transformed(QTransform().rotate(180))
+        )
+        self.btn_toggle_logs.setIcon(self._icon_chevron_down)
+        self.btn_toggle_logs.setIconSize(QSize(20, 20))
         self.btn_toggle_logs.setAutoRaise(True)
         self.btn_toggle_logs.setFixedSize(24, 24)
         self.btn_toggle_logs.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -470,6 +488,12 @@ class MainWindow(QMainWindow):
     def _set_click_through(self, enabled: bool) -> None:
         """Оставляет окно поверх экрана, но пропускает клики/наведение в игру."""
         was_visible = self.isVisible()
+        if enabled:
+            self.setWindowTitle(
+                f"{self.WINDOW_TITLE} — CLICK-THROUGH ON (mouse passes to game)"
+            )
+        else:
+            self.setWindowTitle(self.WINDOW_TITLE)
         self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enabled)
         if was_visible:
             self.show()
@@ -564,7 +588,7 @@ class MainWindow(QMainWindow):
             input_ctrl = InputController()
             clipboard = ClipboardReader()
             try:
-                focus_game_window("PathOfExileSteam.exe")
+                focus_game_window(DEFAULT_GAME_PROCESS_NAME)
                 time.sleep(0.5)  # даём игре время сфокусироваться
                 input_ctrl.hover_random_in((click_x, click_y, 1, 1))
                 time.sleep(0.3)
@@ -572,13 +596,10 @@ class MainWindow(QMainWindow):
                 try:
                     clipboard.clear_clipboard()
                     input_ctrl.copy_item()
-                    text = ""
-                    for _ in range(50):
-                        current = clipboard.get_clipboard_text()
-                        if current and current != text:
-                            text = current
-                            break
-                        time.sleep(0.02)
+                    try:
+                        text = clipboard.read_item_text()
+                    except TimeoutError:
+                        text = ""
                 finally:
                     input_ctrl.release_shift()
 
@@ -616,8 +637,7 @@ class MainWindow(QMainWindow):
                 )
 
             # 2. Уровень и тип защиты предмета (до выбора базы, чтобы фильтр применился)
-            if item.item_level:
-                self.item_level = item.item_level
+            self.item_level = item.item_level
             self.item_defence = item.defence_components
 
             # 3. Тип предмета -> выбор в списке
@@ -634,7 +654,10 @@ class MainWindow(QMainWindow):
                 "Item detect: class=%r tag=%r ilvl=%s rarity=%r",
                 item.item_class, tag, item.item_level, item.rarity,
             )
-            self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
+            if item.item_level is None:
+                self.lbl_status.setText(f"Предмет: {item.base_type}")
+            else:
+                self.lbl_status.setText(f"Предмет: {item.base_type} (ilvl {item.item_level})")
         finally:
             self._set_click_through(False)
             self.show()
@@ -662,7 +685,8 @@ class MainWindow(QMainWindow):
 
         # Кнопка удаления (ровно в колонку 3)
         remove_btn = QToolButton()
-        remove_btn.setText("✕")
+        remove_btn.setIcon(QIcon(str(get_resource_path("chaoscraft.assets", "x.svg"))))
+        remove_btn.setIconSize(QSize(20, 20))
         remove_btn.setAutoRaise(True)
         remove_btn.setFixedSize(24, 24)
         remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -869,17 +893,39 @@ class MainWindow(QMainWindow):
         # Окно остаётся поверх экрана, но клики уходят в игру.
         self._set_click_through(True)
 
-        # Регистрируем глобальный стоп-хоткей F9 (работает даже при click-through).
+        # Регистрируем глобальный стоп-хоткей (работает даже при click-through).
         try:
             import keyboard
-            self._stop_hotkey_handle = keyboard.add_hotkey("f9", self.stop_requested.emit)
+            self._stop_hotkey_handle = keyboard.add_hotkey(config.stop_hotkey, self.stop_requested.emit)
         except Exception:
-            logger.warning("Не удалось зарегистрировать F9-хоткей (нужны права?). Фолбэк — опрос в цикле.", exc_info=True)
+            logger.warning(
+                "Не удалось зарегистрировать %s-хоткей (нужны права?). Фолбэк — опрос в цикле.",
+                DEFAULT_STOP_HOTKEY.upper(),
+                exc_info=True,
+            )
             self._stop_hotkey_handle = None
-            self.lbl_status.setText("⚠ F9-хоткей недоступен (нет прав) — остановка не гарантирована.")
+            self.lbl_status.setText(
+                f"⚠ {DEFAULT_STOP_HOTKEY.upper()}-хоткей недоступен (нет прав) — остановка не гарантирована."
+            )
 
         thread = threading.Thread(target=self._run_service_wrapper, daemon=True)
-        thread.start()
+        try:
+            thread.start()
+        except Exception:
+            logger.exception("Не удалось запустить поток крафта")
+            self._set_click_through(False)
+            self.service = None
+            if self._stop_hotkey_handle is not None:
+                try:
+                    import keyboard
+                    keyboard.remove_hotkey(self._stop_hotkey_handle)
+                except Exception:
+                    logger.warning("Не удалось снять стоп-хоткей.", exc_info=True)
+                self._stop_hotkey_handle = None
+            self.btn_start.setEnabled(True)
+            self.btn_stop.setEnabled(False)
+            self.lbl_status.setText("Ошибка запуска крафта — поток не стартовал.")
+            return
 
     def _on_stop(self) -> None:
         if self.service:
@@ -887,20 +933,31 @@ class MainWindow(QMainWindow):
             self.service.stop()
 
     def _run_service_wrapper(self) -> None:
-        if self.service:
-            try:
-                result = self.service.run()
-                self.service_finished.emit(result)
-            except Exception:
-                logger.exception("Service thread crashed")
-                error_result = CraftResult(
+        if self.service is None:
+            logger.error("Service thread started with no service instance")
+            self.service_finished.emit(
+                CraftResult(
                     reason=StopReason.ERROR,
                     attempts=0,
                     currency_spent=0,
                     elapsed_seconds=0.0,
-                    final_item=None
+                    final_item=None,
                 )
-                self.service_finished.emit(error_result)
+            )
+            return
+        try:
+            result = self.service.run()
+            self.service_finished.emit(result)
+        except Exception:
+            logger.exception("Service thread crashed")
+            error_result = CraftResult(
+                reason=StopReason.ERROR,
+                attempts=0,
+                currency_spent=0,
+                elapsed_seconds=0.0,
+                final_item=None
+            )
+            self.service_finished.emit(error_result)
 
     def _on_service_finished(self, result: CraftResult) -> None:
         try:
@@ -922,7 +979,7 @@ class MainWindow(QMainWindow):
                     import keyboard
                     keyboard.remove_hotkey(self._stop_hotkey_handle)
                 except Exception:
-                    logger.warning("Не удалось снять F9-хоткей.", exc_info=True)
+                    logger.warning("Не удалось снять стоп-хоткей.", exc_info=True)
                 self._stop_hotkey_handle = None
             self._set_click_through(False)
             self.raise_()
@@ -931,10 +988,10 @@ class MainWindow(QMainWindow):
     def _toggle_logs(self) -> None:
         if self.log_text.isVisible():
             self.log_text.hide()
-            self.btn_toggle_logs.setText("▼")
+            self.btn_toggle_logs.setIcon(self._icon_chevron_down)
         else:
             self.log_text.show()
-            self.btn_toggle_logs.setText("▲")
+            self.btn_toggle_logs.setIcon(self._icon_chevron_up)
         
         self.centralWidget().layout().activate()
         self.setMinimumSize(0, 0)
@@ -944,7 +1001,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         # Останавливаем крафт (сервис отпустит Shift в finally) и снимаем глобальный хоткей,
-        # чтобы колбэк F9 не эмитил сигнал в уничтожаемый QObject.
+        # чтобы колбэк стоп-хоткея не эмитил сигнал в уничтожаемый QObject.
         if self.service:
             self.service.stop()
         if self._stop_hotkey_handle is not None:
@@ -952,7 +1009,7 @@ class MainWindow(QMainWindow):
                 import keyboard
                 keyboard.remove_hotkey(self._stop_hotkey_handle)
             except Exception:
-                logger.warning("Не удалось снять F9-хоткей при закрытии.", exc_info=True)
+                logger.warning("Не удалось снять стоп-хоткей при закрытии.", exc_info=True)
             self._stop_hotkey_handle = None
         self._save_settings()
         super().closeEvent(event)

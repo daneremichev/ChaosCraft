@@ -12,6 +12,12 @@ def get_resource_path(package: str, resource: str) -> Path:
 
 logger = logging.getLogger(__name__)
 
+# Единственный источник истины для клавиши остановки крафта.
+DEFAULT_STOP_HOTKEY = "f9"
+
+# Единственный источник истины для имени процесса игры по умолчанию.
+DEFAULT_GAME_PROCESS_NAME = "PathOfExileSteam.exe"
+
 
 def get_user_affix_path() -> Path:
     """Get path to the user-writable affix database."""
@@ -41,8 +47,8 @@ class Config:
     max_currency: int | None = None
     interval_min_ms: int = 400
     interval_max_ms: int = 500
-    stop_hotkey: str = "f9"
-    game_process_name: str = "PathOfExileSteam.exe"
+    stop_hotkey: str = DEFAULT_STOP_HOTKEY
+    game_process_name: str = DEFAULT_GAME_PROCESS_NAME
 
     def __post_init__(self) -> None:
         if self.max_currency is not None and self.max_currency <= 0:

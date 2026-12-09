@@ -94,10 +94,10 @@ class InputController:
         pydirectinput.keyUp('c')
         pydirectinput.keyUp('ctrl')
 
-    def is_stop_hotkey_pressed(self) -> bool:
+    def is_stop_hotkey_pressed(self, hotkey: str) -> bool:
         import keyboard as kb
-        # Проверяем, зажата ли клавиша остановки F9
-        return bool(kb.is_pressed("f9"))
+
+        return bool(kb.is_pressed(hotkey))
 
     def press_shift(self) -> None:
         logger.debug("Pressing Shift")
