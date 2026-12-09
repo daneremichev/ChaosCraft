@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QTransform
+from PySide6.QtGui import QFont, QIcon, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -64,18 +64,18 @@ class _TitleBar(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 3, 6, 3)
+        layout.setContentsMargins(16, 5, 10, 5)
         layout.setSpacing(4)
 
         self.lbl_title = QLabel(title)
-        self.lbl_title.setStyleSheet("font-weight: bold;")
+        self.lbl_title.setFont(QFont("Roboto", 10, QFont.Weight.Bold))
         layout.addWidget(self.lbl_title)
         layout.addStretch()
 
         self.btn_min = QToolButton()
         self.btn_min.setIcon(min_icon)
         self.btn_min.setIconSize(QSize(16, 16))
-        self.btn_min.setFixedSize(24, 20)
+        self.btn_min.setFixedSize(26, 24)
         self.btn_min.setAutoRaise(True)
         self.btn_min.setToolTip("Minimize")
         self.btn_min.clicked.connect(window.showMinimized)
@@ -83,7 +83,7 @@ class _TitleBar(QWidget):
         self.btn_close = QToolButton()
         self.btn_close.setIcon(close_icon)
         self.btn_close.setIconSize(QSize(16, 16))
-        self.btn_close.setFixedSize(24, 20)
+        self.btn_close.setFixedSize(26, 24)
         self.btn_close.setAutoRaise(True)
         self.btn_close.setToolTip("Close")
         self.btn_close.clicked.connect(window.close)
@@ -150,7 +150,7 @@ class MainWindow(QMainWindow):
         central_widget.setObjectName("mainContainer")
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(1, 1, 1, 1)
+        main_layout.setContentsMargins(4, 4, 4, 4)
         self.grid_layout = QGridLayout()
 
         _min_icon = QIcon(str(get_resource_path("chaoscraft.assets", "minus.svg")))

@@ -20,8 +20,8 @@ QDialog {
 }
 #mainContainer {
     background-color: #161616;
-    border: 1px solid #080808;
-    border-radius: 12px;
+    border: 4px solid #080808;
+    border-radius: 8px;
 }
 QLabel {
     background-color: transparent;
@@ -122,12 +122,12 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 }
 #titleBar {
     background-color: #080808;
-    border-top-left-radius: 12px;
-    border-top-right-radius: 12px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
 }
 #titleBar QLabel {
     background-color: transparent;
-    color: #e0e0e0;
+    color: #ffffff;
 }
 """
 
