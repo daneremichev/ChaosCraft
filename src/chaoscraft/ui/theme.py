@@ -59,6 +59,11 @@ QPushButton:disabled {
     color: #6a6a6a;
     background-color: #1c1c1c;
 }
+QPushButton#btnUpdateDB {
+    border: 1px solid #2e2e2e;
+    min-height: 22px;
+    max-height: 22px;
+}
 QToolButton {
     background-color: transparent;
     border: none;

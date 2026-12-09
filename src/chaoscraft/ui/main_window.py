@@ -343,6 +343,7 @@ class MainWindow(QMainWindow):
         self.spin_max_currency.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
         self.btn_update_affixes = QPushButton("Update DB")
+        self.btn_update_affixes.setObjectName("btnUpdateDB")
         self.btn_update_affixes.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         self.grid_layout.addWidget(currency_label, 3, 0)
