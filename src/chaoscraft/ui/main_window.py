@@ -60,6 +60,8 @@ class _TitleBar(QWidget):
         self._drag_offset = None
 
         self.setObjectName("titleBar")
+        # Без WA_StyledBackground кастомный QWidget не рисует QSS background-color.
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 3, 6, 3)
