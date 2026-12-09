@@ -21,7 +21,7 @@ QDialog {
 #mainContainer {
     background-color: #161616;
     border: 4px solid #080808;
-    border-radius: 8px;
+    border-radius: 12px;
 }
 QLabel {
     background-color: transparent;
@@ -32,8 +32,12 @@ QPushButton, QComboBox, QLineEdit, QSpinBox, QTextEdit {
     border: 1px solid #2e2e2e;
     border-radius: 4px;
 }
+QPushButton, QComboBox, QLineEdit, QSpinBox {
+    min-height: 22px;
+    max-height: 22px;
+}
 QPushButton {
-    padding: 3px 8px;
+    padding: 0 8px;
 }
 QPushButton:hover {
     background-color: #2e2e2e;
@@ -55,7 +59,7 @@ QToolButton:hover {
     background-color: #2e2e2e;
 }
 QLineEdit, QSpinBox, QComboBox {
-    padding: 2px 6px;
+    padding: 0 6px;
 }
 QComboBox::drop-down {
     border: none;
@@ -122,8 +126,8 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 }
 #titleBar {
     background-color: #080808;
-    border-top-left-radius: 4px;
-    border-top-right-radius: 4px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
 }
 #titleBar QLabel {
     background-color: transparent;
