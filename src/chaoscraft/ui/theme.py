@@ -1,6 +1,6 @@
 """Тёмная тема (#191919 фон, #202020 элементы) + шрифт Roboto."""
 
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication
 
 from chaoscraft.config import get_resource_path
@@ -25,7 +25,7 @@ QPushButton, QComboBox, QLineEdit, QSpinBox, QTextEdit {
     border-radius: 4px;
 }
 QPushButton {
-    padding: 5px 12px;
+    padding: 3px 8px;
 }
 QPushButton:hover {
     background-color: #2a2a2a;
@@ -47,11 +47,16 @@ QToolButton:hover {
     background-color: #2a2a2a;
 }
 QLineEdit, QSpinBox, QComboBox {
-    padding: 4px 8px;
+    padding: 2px 6px;
 }
 QComboBox::drop-down {
     border: none;
-    width: 22px;
+    width: 20px;
+}
+QComboBox::down-arrow {
+    image: url(__ARROW_DOWN__);
+    width: 10px;
+    height: 10px;
 }
 QComboBox QAbstractItemView {
     background-color: #202020;
@@ -63,7 +68,17 @@ QComboBox QAbstractItemView {
 QSpinBox::up-button, QSpinBox::down-button {
     background-color: #2a2a2a;
     border: none;
-    width: 18px;
+    width: 16px;
+}
+QSpinBox::up-arrow {
+    image: url(__ARROW_UP__);
+    width: 8px;
+    height: 8px;
+}
+QSpinBox::down-arrow {
+    image: url(__ARROW_DOWN__);
+    width: 8px;
+    height: 8px;
 }
 QTextEdit {
     padding: 4px;
@@ -100,10 +115,38 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 """
 
 
+def _dark_palette() -> QPalette:
+    """Тёмная палитра для примитивов стиля (флажки, выделение и т.п.)."""
+    palette = QPalette()
+    palette.setColor(QPalette.ColorRole.Window, QColor("#191919"))
+    palette.setColor(QPalette.ColorRole.WindowText, QColor("#e0e0e0"))
+    palette.setColor(QPalette.ColorRole.Base, QColor("#202020"))
+    palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#242424"))
+    palette.setColor(QPalette.ColorRole.Text, QColor("#e0e0e0"))
+    palette.setColor(QPalette.ColorRole.Button, QColor("#202020"))
+    palette.setColor(QPalette.ColorRole.ButtonText, QColor("#e0e0e0"))
+    palette.setColor(QPalette.ColorRole.BrightText, QColor("#ffffff"))
+    palette.setColor(QPalette.ColorRole.Highlight, QColor("#2f3b4a"))
+    palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    palette.setColor(QPalette.ColorRole.ToolTipBase, QColor("#202020"))
+    palette.setColor(QPalette.ColorRole.ToolTipText, QColor("#e0e0e0"))
+    return palette
+
+
+def _asset_path(resource: str) -> str:
+    return str(get_resource_path("chaoscraft.assets", resource)).replace("\\", "/")
+
+
 def apply_dark_theme(app: QApplication) -> None:
     for font_file in _FONT_FILES:
         path = get_resource_path("chaoscraft.assets", font_file)
         if path.exists():
             QFontDatabase.addApplicationFont(str(path))
-    app.setFont(QFont("Roboto", 10))
-    app.setStyleSheet(DARK_STYLESHEET)
+    app.setFont(QFont("Roboto", 9))
+    app.setPalette(_dark_palette())
+    stylesheet = (
+        DARK_STYLESHEET
+        .replace("__ARROW_DOWN__", _asset_path("arrow-down.svg"))
+        .replace("__ARROW_UP__", _asset_path("arrow-up.svg"))
+    )
+    app.setStyleSheet(stylesheet)
