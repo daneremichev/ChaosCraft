@@ -7,8 +7,8 @@ import threading
 import time
 from typing import Any
 
-from PySide6.QtCore import QEvent, QSize, Qt, Signal
-from PySide6.QtGui import QFont, QIcon, QTransform
+from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QFont, QIcon, QRegion, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -296,15 +296,17 @@ class MainWindow(QMainWindow):
         self.spin_max_currency.setToolTip("Maximum amount of orbs to spend.")
         self.spin_max_currency.setRange(1, 9999)
         self.spin_max_currency.setValue(100)
-        self.spin_max_currency.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.spin_max_currency.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
         self.btn_update_affixes = QPushButton("Update DB")
         self.btn_update_affixes.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         self.grid_layout.addWidget(currency_label, 3, 0)
         limits_layout = QHBoxLayout()
-        limits_layout.addWidget(self.spin_max_currency, 1)
+        limits_layout.addStretch(1)
+        limits_layout.addWidget(self.spin_max_currency)
         limits_layout.addWidget(self.btn_update_affixes)
+        limits_layout.addStretch(1)
         self.grid_layout.addLayout(limits_layout, 3, 1)
 
         # Control Buttons, Status & Log Toggle (Row 5)
@@ -372,6 +374,26 @@ class MainWindow(QMainWindow):
         logging.getLogger().setLevel(logging.INFO)
         self._load_settings()
         self.setFixedWidth(self.minimumSizeHint().width())
+        self._update_rounded_mask()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._update_rounded_mask()
+
+    def _update_rounded_mask(self) -> None:
+        """Скругляет все углы окна маской (надёжно, в отличие от QSS на тайтлбаре)."""
+        radius = 12
+        w = self.width()
+        h = self.height()
+        if w <= 2 * radius or h <= 2 * radius:
+            return
+        region = QRegion(QRect(0, radius, w, h - 2 * radius))
+        region = region.united(QRegion(QRect(radius, 0, w - 2 * radius, h)))
+        region = region.united(QRegion(QRect(0, 0, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
+        region = region.united(QRegion(QRect(w - 2 * radius, 0, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
+        region = region.united(QRegion(QRect(0, h - 2 * radius, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
+        region = region.united(QRegion(QRect(w - 2 * radius, h - 2 * radius, 2 * radius, 2 * radius), QRegion.RegionType.Ellipse))
+        self.setMask(region)
         
     def reload_affix_combobox(self) -> None:
         self.cb_affix.clear()

@@ -38,11 +38,14 @@ QTextEdit {
     border: 1px solid #2e2e2e;
     border-radius: 4px;
 }
-QPushButton, QComboBox, QLineEdit, QSpinBox {
+QComboBox, QLineEdit, QSpinBox {
     min-height: 22px;
     max-height: 22px;
 }
 QPushButton {
+    border: none;
+    min-height: 24px;
+    max-height: 24px;
     padding: 0 8px;
 }
 QPushButton:hover {
@@ -55,7 +58,6 @@ QPushButton:pressed {
 QPushButton:disabled {
     color: #6a6a6a;
     background-color: #1c1c1c;
-    border: 1px solid #2e2e2e;
 }
 QToolButton {
     background-color: transparent;
