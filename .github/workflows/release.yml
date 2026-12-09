@@ -43,4 +43,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ChaosCraft-*-win64.zip
-          generate_release_notes: true
+          body: |
+            ### Changes
+            - **New OpenCode-style dark UI**: near-black window frame with rounded corners and a frameless title bar, a gray working area with rounded corners and a thin border, uniform 24px controls, the Roboto font, and white SVG icons.
+            - **Calibration cancel**: right-click now cancels cell calibration (middle-click still confirms, mouse wheel resizes).
+            - **Fixed target-affix rows**: the remove (✕) button now actually deletes the row and the window resizes correctly; rows now show "Target N:" labels and a visible filled remove button.
+            - **Fixed item parser**: trailing "Corrupted"/"Mirrored" lines no longer leak into the last affix (which broke exact-match target lookup); items with only a fractured modifier now parse correctly.
+            - **Update DB** button now has a border matching the orb-limit field.
+            - **Restored grid spacing** after the layout refactor (controls were crammed together).
+            - **Fixed invisible dropdown/stepper arrows** on combos and the orb-limit spinbox.
+            - **Added CI + release workflows** (ruff, mypy, pytest; automated Windows build and GitHub release).
+
+            ### Assets
+            - ChaosCraft-${{ github.ref_name }}-win64.zip - portable build (unzip and run ChaosCraft.exe)
+
+            ### Requirements
+            - Windows x64
+            - Path of Exile 2 (windowed/borderless, English client)
