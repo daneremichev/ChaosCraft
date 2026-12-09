@@ -105,7 +105,7 @@ class _TitleBar(QFrame):
         event.accept()
 
     def paintEvent(self, event) -> None:
-        """Рисует фон тайтлбара скруглённым прямоугольником (повторяет контур окна)."""
+        """Рисует фон тайтлбара со скруглёнными верхними углами."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         r = 8.0
@@ -116,10 +116,8 @@ class _TitleBar(QFrame):
         path.arcTo(0.0, 0.0, 2 * r, 2 * r, 180.0, -90.0)
         path.lineTo(w - r, 0.0)
         path.arcTo(w - 2 * r, 0.0, 2 * r, 2 * r, 90.0, -90.0)
-        path.lineTo(w, h - r)
-        path.arcTo(w - 2 * r, h - 2 * r, 2 * r, 2 * r, 0.0, -90.0)
-        path.lineTo(r, h)
-        path.arcTo(0.0, h - 2 * r, 2 * r, 2 * r, 270.0, -90.0)
+        path.lineTo(w, h)
+        path.lineTo(0.0, h)
         path.closeSubpath()
         painter.fillPath(path, QColor("#080808"))
         painter.end()
