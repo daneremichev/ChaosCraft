@@ -796,6 +796,10 @@ class MainWindow(QMainWindow):
         # Сдвигаем нижние элементы (орбы, кнопки) вниз
         self._shift_rows_down(insert_row)
 
+        # Лейбл (колонка 0) — держит левую колонку выровненной
+        target_label = QLabel(f"Target {len(self.current_targets) + 1}:")
+        self.grid_layout.addWidget(target_label, insert_row, 0)
+
         # Поле ввода (ровно в колонку 1)
         line_edit = QLineEdit(affix_text)
         line_edit.setReadOnly(True)
@@ -803,12 +807,13 @@ class MainWindow(QMainWindow):
         self.grid_layout.addWidget(line_edit, insert_row, 1)
 
         # Кнопка удаления (ровно в колонку 3)
-        remove_btn = QToolButton()
+        remove_btn = QPushButton()
         remove_btn.setIcon(QIcon(str(get_resource_path("chaoscraft.assets", "x.svg"))))
         remove_btn.setIconSize(QSize(16, 16))
-        remove_btn.setAutoRaise(True)
         remove_btn.setFixedSize(24, 24)
         remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        remove_btn.setToolTip("Remove target")
+        remove_btn.setStyleSheet("QPushButton { border: none; }")
         remove_btn.clicked.connect(lambda checked=False, text=affix_text: self._remove_affix_row(text))
         self.grid_layout.addWidget(remove_btn, insert_row, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
@@ -827,22 +832,38 @@ class MainWindow(QMainWindow):
             if item and item.widget():
                 widget = item.widget()
                 if isinstance(widget, QLineEdit) and widget.text() == affix_text:
-                    # Удаляем поле
-                    self.grid_layout.removeWidget(widget)
-                    widget.deleteLater()
-                    
-                    # Удаляем крестик
-                    btn_item = self.grid_layout.itemAtPosition(row, 3)
-                    if btn_item and btn_item.widget():
-                        btn = btn_item.widget()
-                        self.grid_layout.removeWidget(btn)
-                        btn.deleteLater()
+                    # Удаляем лейбл, поле и крестик. setParent(None) снимает виджет
+                    # с экрана сразу — иначе deleteLater отложен и строка остаётся видимой.
+                    self._remove_grid_widget(row, 0)
+                    self._remove_grid_widget(row, 1)
+                    self._remove_grid_widget(row, 3)
 
                     # Сдвигаем нижние элементы вверх
                     self._shift_rows_up(row)
                     break
-        
+
+        self._renumber_target_labels()
         self._update_window_size()
+
+    def _remove_grid_widget(self, row: int, col: int) -> None:
+        """Убирает виджет из сетки и немедленно снимает его с экрана."""
+        item = self.grid_layout.itemAtPosition(row, col)
+        if item and item.widget():
+            widget = item.widget()
+            self.grid_layout.removeWidget(widget)
+            widget.setParent(None)
+            widget.deleteLater()
+
+    def _renumber_target_labels(self) -> None:
+        """Перенумеровывает лейблы динамических строк Target 1..N по порядку."""
+        n = 0
+        for row in range(3, self.grid_layout.rowCount()):
+            item = self.grid_layout.itemAtPosition(row, 1)
+            if item and isinstance(item.widget(), QLineEdit):
+                n += 1
+                label_item = self.grid_layout.itemAtPosition(row, 0)
+                if label_item and isinstance(label_item.widget(), QLabel):
+                    label_item.widget().setText(f"Target {n}:")
         
     def _shift_rows_down(self, start_row: int) -> None:
         # Идем снизу вверх, чтобы не затереть элементы
