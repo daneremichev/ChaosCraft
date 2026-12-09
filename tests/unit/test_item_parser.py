@@ -145,3 +145,59 @@ def test_is_defence_compatible():
     assert is_defence_compatible(hybrid, ["int_armour"]) is False
     assert is_defence_compatible(es_item, []) is True
     assert is_defence_compatible(frozenset(), ["str_armour"]) is True
+
+
+def test_parse_item_text_corrupted_not_appended_to_last_affix():
+    raw = """Item Class: Body Armours
+Rarity: Rare
+Corrupted Plate
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Sanguine" (Tier: 1) - Life }
++90(85-99) to maximum Mana
+{ Suffix Modifier "of the Crusade" (Tier: 1) - Critical }
++20(19-21)% to Critical Damage Bonus
+Corrupted
+"""
+    item = parse_item_text(raw)
+    assert item.rarity == "Rare"
+    assert item.affixes == (
+        "+90(85-99) to maximum Mana",
+        "+20(19-21)% to Critical Damage Bonus",
+    )
+    assert not any("Corrupted" in a for a in item.affixes)
+
+
+def test_parse_item_text_mirrored_not_appended_to_last_affix():
+    raw = """Item Class: Amulets
+Rarity: Rare
+Mirrored Charm
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Sanguine" (Tier: 1) - Life }
++10 to maximum Life
+Mirrored
+"""
+    item = parse_item_text(raw)
+    assert item.affixes == ("+10 to maximum Life",)
+    assert not any("Mirrored" in a for a in item.affixes)
+
+
+def test_parse_item_text_magic_with_only_fractured_mod():
+    raw = """Item Class: Gloves
+Rarity: Magic
+Grip
+--------
+Item Level: 20
+--------
+{ Fractured Prefix Modifier "Athlete's" (Tier: 2) - Life }
++10 to maximum Life
+--------
+Fractured Item
+"""
+    item = parse_item_text(raw)
+    assert item.rarity == "Magic"
+    assert item.affixes == ()
+    assert item.fractured_affixes == ("+10 to maximum Life",)

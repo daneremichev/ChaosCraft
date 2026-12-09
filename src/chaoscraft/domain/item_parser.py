@@ -106,7 +106,7 @@ def parse_item_text(raw: str) -> Item:
             line = line.strip()
             if not line:
                 continue
-            if line == "Fractured Item":
+            if line in ("Fractured Item", "Corrupted", "Mirrored"):
                 continue
 
             # Строки-маркеры модов: "{ [Тип] Modifier "Имя" (Tier: N) — теги }"
@@ -144,7 +144,7 @@ def parse_item_text(raw: str) -> Item:
             fractured_affixes.append("\n".join(current_affix))
 
     # Если предмет Rare/Magic, но аффиксов нет — значит выключено расширенное описание
-    if rarity in ("Rare", "Magic") and not affixes:
+    if rarity in ("Rare", "Magic") and not affixes and not fractured_affixes:
         raise ValueError("No explicit affixes found. Ensure 'Show Advanced Item Description' is enabled.")
 
     return Item(
